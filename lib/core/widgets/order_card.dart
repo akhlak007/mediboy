@@ -182,13 +182,18 @@ class OrderCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: const [
                         Icon(Icons.remove_red_eye_outlined, size: 15, color: Color(0xFF2563EB)),
-                        SizedBox(width: 6),
-                        Text(
-                          'View Details',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2563EB),
+                        SizedBox(width: 4),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'View Details',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF2563EB),
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -198,7 +203,7 @@ class OrderCard extends StatelessWidget {
               ),
 
               if (isCancellable && onCancelOrder != null) ...[
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: GestureDetector(
                     onTap: onCancelOrder,
@@ -212,13 +217,18 @@ class OrderCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: const [
                           Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFEF4444)),
-                          SizedBox(width: 6),
-                          Text(
-                            'Cancel Order',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFEF4444),
+                          SizedBox(width: 4),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Cancel Order',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFFEF4444),
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -227,7 +237,7 @@ class OrderCard extends StatelessWidget {
                   ),
                 ),
               ] else if (isDelivered || onOrderAgain != null) ...[
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: GestureDetector(
                     onTap: onOrderAgain ?? onViewDetails,
@@ -241,13 +251,18 @@ class OrderCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: const [
                           Icon(Icons.autorenew_rounded, size: 15, color: Color(0xFF2563EB)),
-                          SizedBox(width: 6),
-                          Text(
-                            'Order Again',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF2563EB),
+                          SizedBox(width: 4),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Order Again',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF2563EB),
+                                ),
+                              ),
                             ),
                           ),
                         ],
