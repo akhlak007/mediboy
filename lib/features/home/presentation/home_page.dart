@@ -50,45 +50,45 @@ class HomePage extends ConsumerWidget {
           ref.invalidate(popularProductsProvider);
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
           children: [
             const _QuickActions(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             const _HowToBanner(),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             Text(
               'Nearest Pharmacies',
               style: AppTypography.h4.copyWith(
                 color: AppColors.primary,
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             pharmacies.when(
               data: (items) => _PharmacyCards(pharmacies: items),
               loading: () => const SizedBox(
-                height: 285,
+                height: 180,
                 child: Center(child: CircularProgressIndicator()),
               ),
               error: (_, __) => const SizedBox.shrink(),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             const _BenefitsStrip(),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             Text(
               'Popular Product',
               style: AppTypography.h4.copyWith(
                 color: AppColors.primary,
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             products.when(
               data: (items) => _PopularProducts(products: items),
               loading: () => const SizedBox(
-                height: 220,
+                height: 172,
                 child: Center(child: CircularProgressIndicator()),
               ),
               error: (_, __) => const SizedBox.shrink(),
@@ -276,17 +276,17 @@ class _PharmacyCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 285,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: pharmacies.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final pharmacy = pharmacies[index];
-          return _PharmacyCardTile(pharmacy: pharmacy);
-        },
-      ),
+    final items = pharmacies.take(3).toList();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (int i = 0; i < items.length; i++) ...[
+          Expanded(
+            child: _PharmacyCardTile(pharmacy: items[i]),
+          ),
+          if (i < items.length - 1) const SizedBox(width: 6),
+        ],
+      ],
     );
   }
 }
@@ -299,16 +299,15 @@ class _PharmacyCardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 250,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0A0F172A),
-            blurRadius: 8,
-            offset: Offset(0, 3),
+            color: Color(0x08000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -320,21 +319,21 @@ class _PharmacyCardTile extends StatelessWidget {
               AppImage(
                 imageUrl:
                     pharmacy.imageUrl ?? 'assets/images/nearby_pharmacy.png',
-                height: 130,
-                width: 250,
+                height: 76,
+                width: double.infinity,
                 fit: BoxFit.cover,
                 borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(13)),
+                    const BorderRadius.vertical(top: Radius.circular(9)),
               ),
               Positioned(
-                top: 8,
-                right: 8,
+                top: 4,
+                right: 4,
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
                     color: const Color(0xFF001B50),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -342,14 +341,14 @@ class _PharmacyCardTile extends StatelessWidget {
                       const Icon(
                         Icons.star_rounded,
                         color: Color(0xFFFFA21A),
-                        size: 14,
+                        size: 11,
                       ),
-                      const SizedBox(width: 3),
+                      const SizedBox(width: 2),
                       Text(
                         pharmacy.rating.toStringAsFixed(1),
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 11,
+                          fontSize: 9,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -360,7 +359,7 @@ class _PharmacyCardTile extends StatelessWidget {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(5, 5, 5, 5),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -369,52 +368,52 @@ class _PharmacyCardTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF001B50),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Row(
                   children: [
                     const Icon(
                       Icons.location_on_outlined,
-                      size: 15,
+                      size: 10,
                       color: Color(0xFF6C63E8),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 2),
                     Expanded(
                       child: Text(
                         pharmacy.address,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 8,
                           color: Color(0xFF64748B),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Row(
                   children: [
                     const Icon(
                       Icons.access_time_rounded,
-                      size: 15,
+                      size: 10,
                       color: Color(0xFF6C63E8),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 2),
                     Text(
                       pharmacy.hours,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 8,
                         color: Color(0xFF64748B),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
@@ -424,7 +423,7 @@ class _PharmacyCardTile extends StatelessWidget {
                         iconColor: const Color(0xFF169BFF),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 3),
                     const Expanded(
                       child: _ActionPill(
                         icon: Icons.location_on,
@@ -459,37 +458,37 @@ class _ActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        height: 22,
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFBCC8EA), width: 1.5),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFBCC8EA), width: 1.0),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x1A001B50),
-              blurRadius: 4,
-              offset: Offset(0, 2),
+              color: Color(0x10001B50),
+              blurRadius: 3,
+              offset: Offset(0, 1),
             ),
           ],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 16, color: iconColor),
+            Icon(icon, size: 9, color: iconColor),
             if (showMapAccent)
               const Padding(
                 padding: EdgeInsets.only(left: 1),
-                child: Icon(Icons.circle, size: 4, color: Color(0xFFFFC107)),
+                child: Icon(Icons.circle, size: 3, color: Color(0xFFFFC107)),
               ),
-            const SizedBox(width: 5),
+            const SizedBox(width: 2),
             Flexible(
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppColors.primary,
-                  fontSize: 11,
+                  fontSize: 7,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -510,15 +509,15 @@ class _BenefitsStrip extends StatelessWidget {
       (Icons.delivery_dining_outlined, 'Delivered in\n45 min.'),
     ];
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
       decoration: BoxDecoration(
         color: const Color(0xFF001B50),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         boxShadow: const [
           BoxShadow(
             color: Color(0x1A000000),
-            blurRadius: 6,
-            offset: Offset(0, 3),
+            blurRadius: 5,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -528,15 +527,15 @@ class _BenefitsStrip extends StatelessWidget {
               (item) => Expanded(
                 child: Column(
                   children: [
-                    Icon(item.$1, color: Colors.white, size: 22),
-                    const SizedBox(height: 6),
+                    Icon(item.$1, color: Colors.white, size: 20),
+                    const SizedBox(height: 4),
                     Text(
                       item.$2,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 9.5,
-                        height: 1.15,
+                        fontSize: 8,
+                        height: 1.1,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -557,17 +556,17 @@ class _PopularProducts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 220,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: products.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final product = products[index];
-          return _PopularProductTile(product: product);
-        },
-      ),
+    final items = products.take(3).toList();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (int i = 0; i < items.length; i++) ...[
+          Expanded(
+            child: _PopularProductTile(product: items[i]),
+          ),
+          if (i < items.length - 1) const SizedBox(width: 6),
+        ],
+      ],
     );
   }
 }
@@ -585,16 +584,16 @@ class _PopularProductTile extends ConsumerWidget {
         pathParameters: {'id': product.id},
       ),
       child: Container(
-        width: 165,
-        padding: const EdgeInsets.all(10),
+        height: 172,
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(color: const Color(0xFFE2E8F0)),
           boxShadow: const [
             BoxShadow(
               color: Color(0x06000000),
-              blurRadius: 6,
+              blurRadius: 4,
               offset: Offset(0, 2),
             ),
           ],
@@ -604,61 +603,63 @@ class _PopularProductTile extends ConsumerWidget {
           children: [
             if (product.isOtc)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Text(
                   'OTC Medicine',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 7,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF2563EB),
                   ),
                 ),
-              ),
-            const SizedBox(height: 6),
+              )
+            else
+              const SizedBox(height: 12),
+            const SizedBox(height: 4),
             Expanded(
               child: Center(
                 child: AppImage(
                   imageUrl: product.imageUrl,
-                  height: 85,
+                  height: 65,
                   width: double.infinity,
                   fit: BoxFit.contain,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               '${product.name} ${product.strength}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 9.5,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF0F172A),
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             Text(
               product.form,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 8,
                 color: Color(0xFF64748B),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   CurrencyFormatter.format(product.price),
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF001B50),
                   ),
@@ -673,16 +674,16 @@ class _PopularProductTile extends ConsumerWidget {
                       ),
                     );
                   },
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF001B50),
-                      borderRadius: BorderRadius.circular(8),
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF001B50),
+                      shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.shopping_cart_outlined,
-                      size: 15,
+                      size: 11,
                       color: Colors.white,
                     ),
                   ),
