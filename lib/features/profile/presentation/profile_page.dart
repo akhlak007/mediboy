@@ -1,0 +1,546 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router/route_names.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/currency_formatter.dart';
+import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
+import '../../../core/widgets/buttons/app_button.dart';
+import '../../auth/presentation/providers/auth_provider.dart';
+
+class ProfilePage extends ConsumerWidget {
+  const ProfilePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authStateProvider);
+    final user = auth.user;
+    final signedIn = auth.status == AuthStatus.authenticated && user != null;
+
+    if (!signedIn) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profile')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.spaceXl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircleAvatar(
+                  radius: 38,
+                  backgroundColor: AppColors.primaryLight,
+                  child: Icon(
+                    Icons.person_outline,
+                    size: 44,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('Continue as guest', style: AppTypography.h2),
+                const SizedBox(height: 8),
+                Text(
+                  'Log in with your phone number and password to view your profile, cart, notifications and orders.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                AppButton(
+                  label: 'Log-In / Register',
+                  onPressed: () => context.pushNamed(RouteNames.login),
+                ),
+              ],
+            ),
+          ),
+        ),
+        bottomNavigationBar: MediboyBottomNav(
+          currentIndex: 4,
+          showAuthenticatedBadges: false,
+          onTap: (index) => _navigate(context, index),
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            _ProfileHeader(
+              name: user.fullName,
+              phone: user.phone,
+              balance: CurrencyFormatter.format(user.walletBalance),
+              onLogout: () async {
+                await ref.read(authStateProvider.notifier).logout();
+                if (context.mounted) context.goNamed(RouteNames.home);
+              },
+            ),
+            Transform.translate(
+              offset: const Offset(0, -12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  children: [
+                    _PersonalInfoCard(
+                      firstName: user.firstName,
+                      lastName: user.lastName,
+                      bloodGroup: user.bloodGroup ?? 'O+',
+                      willing: user.willingToDonateBlood,
+                    ),
+                    const SizedBox(height: 12),
+                    const _OrdersSummary(),
+                    const SizedBox(height: 12),
+                    _MenuCard(context: context),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: MediboyBottomNav(
+        currentIndex: 4,
+        cartBadge: 3,
+        orderBadge: 3,
+        onTap: (index) => _navigate(context, index),
+      ),
+    );
+  }
+
+  static void _navigate(BuildContext context, int index) {
+    const routes = [
+      RouteNames.home,
+      RouteNames.cart,
+      RouteNames.orders,
+      RouteNames.offers,
+      RouteNames.profile,
+    ];
+    context.goNamed(routes[index]);
+  }
+}
+
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({
+    required this.name,
+    required this.phone,
+    required this.balance,
+    required this.onLogout,
+  });
+  final String name;
+  final String phone;
+  final String balance;
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        MediaQuery.paddingOf(context).top + 16,
+        16,
+        32,
+      ),
+      color: AppColors.primary,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Top row: Log-Out button
+          InkWell(
+            onTap: onLogout,
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.red.withOpacity(0.6), width: 1),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.logout, color: Colors.white, size: 14),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Log-Out',
+                    style: AppTypography.caption.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Bottom row: Avatar, Name, Phone AND Wallet Balance
+          Row(
+            children: [
+              // Avatar
+              const CircleAvatar(
+                radius: 26,
+                backgroundColor: Color(0xFFE9F2FF),
+                child: Icon(
+                  Icons.person_outline,
+                  color: AppColors.primary,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Name and Phone
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: AppTypography.h4.copyWith(
+                        color: Colors.white,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.phone_in_talk_outlined,
+                          color: Colors.white70,
+                          size: 12,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          phone,
+                          style: AppTypography.caption.copyWith(
+                            color: Colors.white70,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Wallet Balance Card
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E2D5B), // Slightly lighter blue for the card
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF2B52C3), // Vibrant blue for icon background
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Wallet Balance',
+                          style: AppTypography.caption.copyWith(
+                            color: Colors.white70,
+                            fontSize: 8,
+                          ),
+                        ),
+                        Text(
+                          balance,
+                          style: AppTypography.h4.copyWith(
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PersonalInfoCard extends StatelessWidget {
+  const _PersonalInfoCard({
+    required this.firstName,
+    required this.lastName,
+    required this.bloodGroup,
+    required this.willing,
+  });
+  final String firstName;
+  final String lastName;
+  final String bloodGroup;
+  final bool willing;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Card(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 15,
+                backgroundColor: AppColors.primaryLight,
+                child: Icon(
+                  Icons.person_outline,
+                  size: 17,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Personal Information',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.edit_outlined, size: 13),
+                label: const Text('Edit'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                ),
+              ),
+            ],
+          ),
+          const Divider(),
+          Row(
+            children: [
+              Expanded(
+                child: _Info(label: 'First Name', value: firstName),
+              ),
+              Expanded(
+                child: _Info(label: 'Last Name', value: lastName),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _Info(
+                  label: 'Blood Group',
+                  value: '❤ $bloodGroup',
+                  color: Colors.red,
+                ),
+              ),
+              Expanded(
+                child: _Info(
+                  label: 'Willing to Donate Blood',
+                  value: willing ? '♣ Yes, I\'m willing' : 'No',
+                  color: Colors.green,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Info extends StatelessWidget {
+  const _Info({required this.label, required this.value, this.color});
+  final String label;
+  final String value;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: AppTypography.caption.copyWith(fontSize: 9)),
+      const SizedBox(height: 3),
+      Text(
+        value,
+        style: AppTypography.bodySmall.copyWith(
+          fontWeight: FontWeight.bold,
+          color: color ?? AppColors.primary,
+        ),
+      ),
+    ],
+  );
+}
+
+class _OrdersSummary extends StatelessWidget {
+  const _OrdersSummary();
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      ('Pending', Icons.schedule_rounded, Colors.orange, '1'),
+      ('Confirmed', Icons.receipt_long_outlined, Colors.blue, '2'),
+      ('On the Way', Icons.delivery_dining_outlined, Colors.deepPurple, '5'),
+      ('Delivered', Icons.inventory_2_outlined, Colors.green, '4'),
+      ('Cancelled', Icons.cancel_outlined, Colors.redAccent, '3'),
+    ];
+    return _Card(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 15,
+                backgroundColor: AppColors.primaryLight,
+                child: Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 17,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'My Orders',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => context.goNamed(RouteNames.orders),
+                child: const Text('View All'),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: items
+                .map(
+                  (item) => Expanded(
+                    child: Column(
+                      children: [
+                        Icon(item.$2, size: 16, color: item.$3),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.$1,
+                          maxLines: 1,
+                          style: AppTypography.caption.copyWith(fontSize: 8),
+                        ),
+                        Text(
+                          item.$4,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuCard extends StatelessWidget {
+  const _MenuCard({required this.context});
+  final BuildContext context;
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (
+        'My Prescriptions',
+        Icons.receipt_long_outlined,
+        RouteNames.prescriptions,
+        Colors.blue,
+      ),
+      (
+        'Change Password',
+        Icons.lock_outline_rounded,
+        RouteNames.login,
+        Colors.redAccent,
+      ),
+      (
+        'Notifications',
+        Icons.notifications_none_rounded,
+        RouteNames.notifications,
+        Colors.lightBlue,
+      ),
+      (
+        'Help & Support',
+        Icons.help_outline_rounded,
+        RouteNames.support,
+        Colors.green,
+      ),
+      (
+        'About Mediboy',
+        Icons.info_outline_rounded,
+        RouteNames.about,
+        Colors.blue,
+      ),
+    ];
+    return _Card(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: items
+            .map(
+              (item) => ListTile(
+                dense: true,
+                visualDensity: const VisualDensity(vertical: -3),
+                leading: Icon(item.$2, color: item.$4, size: 19),
+                title: Text(
+                  item.$1,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 17,
+                  color: AppColors.textMuted,
+                ),
+                onTap: () => this.context.pushNamed(item.$3),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child, this.padding = const EdgeInsets.all(12)});
+  final Widget child;
+  final EdgeInsets padding;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: padding,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppColors.border),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x26000000),
+          blurRadius: 4,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+    child: child,
+  );
+}

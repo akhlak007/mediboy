@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
+import '../../features/orders/domain/models/order_model.dart';
+
+class StatusPill extends StatelessWidget {
+  final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final IconData? icon;
+
+  const StatusPill({
+    super.key,
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    this.icon,
+  });
+
+  factory StatusPill.fromOrderStatus(OrderStatus status) {
+    switch (status) {
+      case OrderStatus.pending:
+        return const StatusPill(
+          label: 'Pending',
+          backgroundColor: AppColors.statusPendingBg,
+          foregroundColor: AppColors.statusPendingForeground,
+          icon: Icons.hourglass_empty_rounded,
+        );
+      case OrderStatus.confirmed:
+        return const StatusPill(
+          label: 'Confirmed',
+          backgroundColor: AppColors.statusConfirmedBg,
+          foregroundColor: AppColors.statusConfirmedForeground,
+          icon: Icons.check_circle_outline_rounded,
+        );
+      case OrderStatus.onTheWay:
+        return const StatusPill(
+          label: 'On the Way',
+          backgroundColor: AppColors.statusOnTheWayBg,
+          foregroundColor: AppColors.statusOnTheWayForeground,
+          icon: Icons.delivery_dining_rounded,
+        );
+      case OrderStatus.delivered:
+        return const StatusPill(
+          label: 'Delivered',
+          backgroundColor: AppColors.statusDeliveredBg,
+          foregroundColor: AppColors.statusDeliveredForeground,
+          icon: Icons.verified_rounded,
+        );
+      case OrderStatus.cancelled:
+        return const StatusPill(
+          label: 'Cancelled',
+          backgroundColor: AppColors.statusCancelledBg,
+          foregroundColor: AppColors.statusCancelledForeground,
+          icon: Icons.cancel_outlined,
+        );
+      case OrderStatus.processing:
+        return const StatusPill(
+          label: 'Processing',
+          backgroundColor: AppColors.statusProcessingBg,
+          foregroundColor: AppColors.statusProcessingForeground,
+          icon: Icons.autorenew_rounded,
+        );
+    }
+  }
+
+  factory StatusPill.fromPaymentStatus(PaymentStatus status) {
+    switch (status) {
+      case PaymentStatus.paid:
+        return const StatusPill(
+          label: 'Paid',
+          backgroundColor: AppColors.payPaidBg,
+          foregroundColor: AppColors.payPaidForeground,
+          icon: Icons.task_alt_rounded,
+        );
+      case PaymentStatus.partial:
+        return const StatusPill(
+          label: 'Partial',
+          backgroundColor: AppColors.payPartialBg,
+          foregroundColor: AppColors.payPartialForeground,
+          icon: Icons.pie_chart_outline_rounded,
+        );
+      case PaymentStatus.pending:
+        return const StatusPill(
+          label: 'Pending',
+          backgroundColor: AppColors.payPendingBg,
+          foregroundColor: AppColors.payPendingForeground,
+          icon: Icons.pending_actions_rounded,
+        );
+      case PaymentStatus.failed:
+        return const StatusPill(
+          label: 'Failed',
+          backgroundColor: AppColors.payFailedBg,
+          foregroundColor: AppColors.payFailedForeground,
+          icon: Icons.error_outline_rounded,
+        );
+      case PaymentStatus.cancelled:
+        return const StatusPill(
+          label: 'Cancelled',
+          backgroundColor: AppColors.payCancelledBg,
+          foregroundColor: AppColors.payCancelledForeground,
+          icon: Icons.remove_circle_outline_rounded,
+        );
+      case PaymentStatus.refunded:
+        return const StatusPill(
+          label: 'Refunded',
+          backgroundColor: AppColors.payRefundedBg,
+          foregroundColor: AppColors.payRefundedForeground,
+          icon: Icons.replay_rounded,
+        );
+    }
+  }
+
+  factory StatusPill.fromPaymentMethod(PaymentMethod method) {
+    switch (method) {
+      case PaymentMethod.bKash:
+        return const StatusPill(
+          label: 'bKash',
+          backgroundColor: Color(0xFFFCE7F3),
+          foregroundColor: Color(0xFFE2136E),
+          icon: Icons.account_balance_wallet_rounded,
+        );
+      case PaymentMethod.nagad:
+        return const StatusPill(
+          label: 'Nagad',
+          backgroundColor: Color(0xFFFFEDD5),
+          foregroundColor: Color(0xFFF7931E),
+          icon: Icons.bolt_rounded,
+        );
+      case PaymentMethod.rocket:
+        return const StatusPill(
+          label: 'Rocket',
+          backgroundColor: Color(0xFFF3E8FF),
+          foregroundColor: Color(0xFF8C3494),
+          icon: Icons.rocket_launch_rounded,
+        );
+      case PaymentMethod.cashOnDelivery:
+        return const StatusPill(
+          label: 'Cash on Delivery',
+          backgroundColor: AppColors.methodCashBg,
+          foregroundColor: AppColors.methodCashForeground,
+          icon: Icons.payments_outlined,
+        );
+      case PaymentMethod.prepaid:
+        return const StatusPill(
+          label: 'Prepaid',
+          backgroundColor: AppColors.methodPrepaidBg,
+          foregroundColor: AppColors.methodPrepaidForeground,
+          icon: Icons.credit_card_rounded,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spaceSm + 2,
+        vertical: AppSpacing.spaceXs,
+      ),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: AppRadius.borderFull,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: foregroundColor),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: AppTypography.pillLabel.copyWith(color: foregroundColor),
+          ),
+        ],
+      ),
+    );
+  }
+}
