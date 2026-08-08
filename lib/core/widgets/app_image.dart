@@ -9,6 +9,8 @@ class AppImage extends StatelessWidget {
   final Color? fallbackBgColor;
   final Color? fallbackIconColor;
   final BorderRadius? borderRadius;
+  final int? memCacheWidth;
+  final int? memCacheHeight;
 
   const AppImage({
     super.key,
@@ -20,12 +22,24 @@ class AppImage extends StatelessWidget {
     this.fallbackBgColor,
     this.fallbackIconColor,
     this.borderRadius,
+    this.memCacheWidth,
+    this.memCacheHeight,
   });
 
   @override
   Widget build(BuildContext context) {
     Widget imageWidget;
     final url = imageUrl?.trim() ?? '';
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+
+    final targetMemCacheWidth = memCacheWidth ??
+        ((width != null && width! > 0 && !width!.isInfinite)
+            ? (width! * dpr).round()
+            : null);
+    final targetMemCacheHeight = memCacheHeight ??
+        ((height != null && height! > 0 && !height!.isInfinite)
+            ? (height! * dpr).round()
+            : null);
 
     if (url.startsWith('http://') || url.startsWith('https://')) {
       imageWidget = Image.network(
@@ -33,12 +47,15 @@ class AppImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: targetMemCacheWidth,
+        cacheHeight: targetMemCacheHeight,
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
           return _buildPlaceholder();
         },
         errorBuilder: (context, error, stackTrace) {
-          return _buildAssetOrIconFallback();
+          return _buildAssetOrIconFallback(
+              targetMemCacheWidth, targetMemCacheHeight);
         },
       );
     } else if (url.startsWith('assets/')) {
@@ -47,12 +64,16 @@ class AppImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        cacheWidth: targetMemCacheWidth,
+        cacheHeight: targetMemCacheHeight,
         errorBuilder: (context, error, stackTrace) {
-          return _buildAssetOrIconFallback();
+          return _buildAssetOrIconFallback(
+              targetMemCacheWidth, targetMemCacheHeight);
         },
       );
     } else {
-      imageWidget = _buildAssetOrIconFallback();
+      imageWidget = _buildAssetOrIconFallback(
+          targetMemCacheWidth, targetMemCacheHeight);
     }
 
     if (borderRadius != null) {
@@ -74,18 +95,21 @@ class AppImage extends StatelessWidget {
         child: SizedBox(
           width: 18,
           height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF333082)),
+          child: CircularProgressIndicator(
+              strokeWidth: 2, color: Color(0xFF333082)),
         ),
       ),
     );
   }
 
-  Widget _buildAssetOrIconFallback() {
+  Widget _buildAssetOrIconFallback([int? cacheW, int? cacheH]) {
     return Image.asset(
       'assets/images/dummy_medicine.png',
       width: width,
       height: height,
       fit: fit,
+      cacheWidth: cacheW,
+      cacheHeight: cacheH,
       errorBuilder: (_, __, ___) => Container(
         width: width,
         height: height,

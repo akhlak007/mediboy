@@ -298,7 +298,8 @@ class _PharmacyCardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return RepaintBoundary(
+      child: Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
@@ -439,8 +440,9 @@ class _PharmacyCardTile extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 class _ActionPill extends StatelessWidget {
@@ -578,7 +580,8 @@ class _PopularProductTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return GestureDetector(
+    return RepaintBoundary(
+      child: GestureDetector(
       onTap: () => context.pushNamed(
         RouteNames.productDetail,
         pathParameters: {'id': product.id},
@@ -693,8 +696,9 @@ class _PopularProductTile extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 final pharmaciesProvider = FutureProvider(
