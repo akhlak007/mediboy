@@ -2,13 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/order_card.dart';
 import '../../../core/widgets/loading_skeleton.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
-import '../../address/presentation/providers/address_provider.dart';
-import '../../address/presentation/delivery_addresses_sheet.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
 import '../domain/models/order_model.dart';
 import '../../../app/router/route_names.dart';
@@ -44,12 +41,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   Widget build(BuildContext context) {
     final selectedStatus = ref.watch(orderFilterStatusProvider);
     final ordersAsync = ref.watch(ordersListProvider);
-    final activeAddressAsync = ref.watch(activeAddressProvider);
-    final activeLocationText = activeAddressAsync.when(
-      data: (addr) => addr?.fullAddressText ?? 'Select Delivery Address',
-      loading: () => 'Loading address...',
-      error: (_, __) => 'Select Delivery Address',
-    );
     final cartItems = ref.watch(cartProvider).totalItemCount;
 
     return Scaffold(
@@ -435,62 +426,6 @@ class _StatCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _HeaderIconBadge extends StatelessWidget {
-  final IconData icon;
-  final int badge;
-  final VoidCallback onTap;
-
-  const _HeaderIconBadge({
-    required this.icon,
-    required this.badge,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.white38),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Icon(icon, color: Colors.white, size: 18),
-          ),
-        ),
-        if (badge > 0)
-          Positioned(
-            right: -4,
-            top: -6,
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: const BoxDecoration(
-                color: Color(0xFFE11D48),
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                badge > 9 ? '9+' : '$badge',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

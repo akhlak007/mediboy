@@ -4,9 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
-import '../../../core/widgets/app_bar/mediboy_header.dart';
 import '../../address/presentation/providers/address_provider.dart';
-import '../../address/presentation/delivery_addresses_sheet.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import '../../orders/domain/models/order_model.dart';
 import 'providers/cart_provider.dart';
@@ -38,7 +36,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final cartState = ref.watch(cartProvider);
     final activeAddressAsync = ref.watch(activeAddressProvider);
     final authState = ref.watch(authStateProvider);
-    final isDesktop = MediaQuery.of(context).size.width > 768;
 
     final deliveryFee = _selectedDeliveryType == 'Express' ? 37.53 : 65.02;
     final itemsSubtotal = cartState.subtotal > 0 ? cartState.subtotal : 2027.90;
