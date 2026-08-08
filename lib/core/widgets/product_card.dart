@@ -77,7 +77,12 @@ class ProductCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             // Form (Tablet / Capsule)
-            Text(product.form, style: AppTypography.bodySmall),
+            Text(
+              product.form,
+              style: AppTypography.bodySmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             const SizedBox(height: AppSpacing.spaceSm),
             // Price & MRP
             Row(

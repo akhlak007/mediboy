@@ -62,19 +62,8 @@ class HomePage extends ConsumerWidget {
             ),
             const SizedBox(height: 7),
             pharmacies.when(
-              data: (items) => Row(
-                children: items
-                    .take(3)
-                    .map(
-                      (p) => Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: _CompactPharmacyCard(pharmacy: p),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
+              data: (items) =>
+                  _PharmacyCards(pharmacies: items.take(3).toList()),
               loading: () => const SizedBox(
                 height: 144,
                 child: Center(child: CircularProgressIndicator()),
@@ -239,6 +228,8 @@ class _HowToBanner extends StatelessWidget {
                     SizedBox(height: 3),
                     Text(
                       'Learn to order medicines on Mediboy quickly—watch this short video.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11,
                         color: Color(0xFF1E293B),
@@ -294,78 +285,237 @@ class _HowToBanner extends StatelessWidget {
   }
 }
 
+class _PharmacyCards extends StatelessWidget {
+  final List<PharmacyModel> pharmacies;
+
+  const _PharmacyCards({required this.pharmacies});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gap = constraints.maxWidth >= 760 ? 24.0 : 6.0;
+        final cardWidth = (constraints.maxWidth - gap * 2) / 3;
+        final rowHeight = cardWidth * (310 / 292);
+
+        return SizedBox(
+          height: rowHeight,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < pharmacies.length; index++) ...[
+                Expanded(
+                  child: SizedBox(
+                    height: rowHeight,
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(
+                        width: 292,
+                        height: 310,
+                        child: _CompactPharmacyCard(
+                          pharmacy: pharmacies[index],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (index != pharmacies.length - 1) SizedBox(width: gap),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _CompactPharmacyCard extends StatelessWidget {
   final PharmacyModel pharmacy;
   const _CompactPharmacyCard({required this.pharmacy});
+
+  static const _purple = Color(0xFF6C63E8);
+
   @override
-  Widget build(BuildContext context) => Container(
-    height: 145,
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: AppColors.border),
-      borderRadius: BorderRadius.circular(5),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 62,
-          width: double.infinity,
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-            child: const AppImage(
-              imageUrl: 'assets/images/nearby_pharmacy.png',
-              fit: BoxFit.cover,
+  Widget build(BuildContext context) => SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                AppImage(
+                  imageUrl:
+                      pharmacy.imageUrl ?? 'assets/images/nearby_pharmacy.png',
+                  height: 155,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          color: Color(0xFFFFA21A),
+                          size: 15,
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          pharmacy.rating.toStringAsFixed(1),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            height: 1,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(5),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                pharmacy.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                pharmacy.address,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 6.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Row(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 8, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.access_time,
-                    size: 9,
-                    color: AppColors.primary,
-                  ),
                   Text(
-                    ' ${pharmacy.eta}',
-                    style: const TextStyle(fontSize: 6.5),
+                    pharmacy.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
                   ),
-                  const Spacer(),
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 9,
-                    color: AppColors.primary,
+                  const SizedBox(height: 4),
+                  _InfoRow(
+                    icon: Icons.location_on_outlined,
+                    text: pharmacy.address,
+                    maxLines: 1,
                   ),
-                  const Text(' Location', style: TextStyle(fontSize: 6.5)),
+                  const SizedBox(height: 4),
+                  _InfoRow(icon: Icons.access_time, text: pharmacy.hours),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ActionPill(
+                          icon: Icons.access_time,
+                          label: pharmacy.eta,
+                          iconColor: const Color(0xFF169BFF),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: _ActionPill(
+                          icon: Icons.location_on,
+                          label: 'Location',
+                          iconColor: Color(0xFF22B35C),
+                          showMapAccent: true,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
+          ],
+        ),
+      );
+}
+
+class _InfoRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final int maxLines;
+
+  const _InfoRow({required this.icon, required this.text, this.maxLines = 1});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 17, color: _CompactPharmacyCard._purple),
+      const SizedBox(width: 5),
+      Expanded(
+        child: Text(
+          text,
+          maxLines: maxLines,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 12,
+            height: 1.18,
+            color: Color(0xFF7A7A80),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _ActionPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color iconColor;
+  final bool showMapAccent;
+
+  const _ActionPill({
+    required this.icon,
+    required this.label,
+    required this.iconColor,
+    this.showMapAccent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 34,
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: const Color(0xFFBCC8EA), width: 1.5),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x26001B50),
+          blurRadius: 5,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 18, color: iconColor),
+        if (showMapAccent)
+          const Padding(
+            padding: EdgeInsets.only(left: 1),
+            child: Icon(Icons.circle, size: 5, color: Color(0xFFFFC107)),
+          ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ],

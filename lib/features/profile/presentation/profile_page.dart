@@ -9,6 +9,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../../core/widgets/buttons/app_button.dart';
+import '../../address/presentation/providers/address_provider.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 
 class ProfilePage extends ConsumerWidget {
@@ -18,9 +19,18 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authStateProvider);
     final user = auth.user;
+    final onboardingProfile = ref.watch(activeAddressProvider).valueOrNull;
     final signedIn = auth.status == AuthStatus.authenticated && user != null;
 
-    if (!signedIn) {
+    final profileName = onboardingProfile?.fullName.trim().isNotEmpty == true
+        ? onboardingProfile!.fullName.trim()
+        : user?.fullName ?? '';
+    final profilePhone =
+        onboardingProfile?.contactNumber.trim().isNotEmpty == true
+        ? onboardingProfile!.contactNumber.trim()
+        : user?.phone ?? '';
+
+    if (!signedIn && onboardingProfile == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Profile')),
         body: Center(
@@ -70,12 +80,17 @@ class ProfilePage extends ConsumerWidget {
         child: Column(
           children: [
             _ProfileHeader(
-              name: user.fullName,
-              phone: user.phone,
-              balance: CurrencyFormatter.format(user.walletBalance),
-              onLogout: () async {
-                await ref.read(authStateProvider.notifier).logout();
-                if (context.mounted) context.goNamed(RouteNames.home);
+              name: profileName,
+              phone: profilePhone,
+              balance: CurrencyFormatter.format(user?.walletBalance ?? 0),
+              actionLabel: signedIn ? 'Log-Out' : 'Log-In',
+              onAction: () async {
+                if (signedIn) {
+                  await ref.read(authStateProvider.notifier).logout();
+                  if (context.mounted) context.goNamed(RouteNames.home);
+                } else {
+                  context.pushNamed(RouteNames.login);
+                }
               },
             ),
             Transform.translate(
@@ -85,10 +100,10 @@ class ProfilePage extends ConsumerWidget {
                 child: Column(
                   children: [
                     _PersonalInfoCard(
-                      firstName: user.firstName,
-                      lastName: user.lastName,
-                      bloodGroup: user.bloodGroup ?? 'O+',
-                      willing: user.willingToDonateBlood,
+                      firstName: user?.firstName ?? _firstName(profileName),
+                      lastName: user?.lastName ?? _lastName(profileName),
+                      bloodGroup: user?.bloodGroup ?? 'O+',
+                      willing: user?.willingToDonateBlood ?? false,
                     ),
                     const SizedBox(height: 12),
                     const _OrdersSummary(),
@@ -120,6 +135,16 @@ class ProfilePage extends ConsumerWidget {
     ];
     context.goNamed(routes[index]);
   }
+
+  static String _firstName(String fullName) {
+    final parts = fullName.trim().split(RegExp(r'\s+'));
+    return parts.isEmpty ? '' : parts.first;
+  }
+
+  static String _lastName(String fullName) {
+    final parts = fullName.trim().split(RegExp(r'\s+'));
+    return parts.length < 2 ? '' : parts.sublist(1).join(' ');
+  }
 }
 
 class _ProfileHeader extends StatelessWidget {
@@ -127,12 +152,14 @@ class _ProfileHeader extends StatelessWidget {
     required this.name,
     required this.phone,
     required this.balance,
-    required this.onLogout,
+    required this.actionLabel,
+    required this.onAction,
   });
   final String name;
   final String phone;
   final String balance;
-  final VoidCallback onLogout;
+  final String actionLabel;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -149,21 +176,28 @@ class _ProfileHeader extends StatelessWidget {
         children: [
           // Top row: Log-Out button
           InkWell(
-            onTap: onLogout,
+            onTap: onAction,
             borderRadius: BorderRadius.circular(6),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.red.withValues(alpha: 0.6), width: 1),
+                border: Border.all(
+                  color: Colors.red.withValues(alpha: 0.6),
+                  width: 1,
+                ),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.logout, color: Colors.white, size: 14),
+                  Icon(
+                    actionLabel == 'Log-Out' ? Icons.logout : Icons.login,
+                    color: Colors.white,
+                    size: 14,
+                  ),
                   const SizedBox(width: 6),
                   Text(
-                    'Log-Out',
+                    actionLabel,
                     style: AppTypography.caption.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -224,9 +258,14 @@ class _ProfileHeader extends StatelessWidget {
               ),
               // Wallet Balance Card
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E2D5B), // Slightly lighter blue for the card
+                  color: const Color(
+                    0xFF1E2D5B,
+                  ), // Slightly lighter blue for the card
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -234,7 +273,9 @@ class _ProfileHeader extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: const BoxDecoration(
-                        color: Color(0xFF2B52C3), // Vibrant blue for icon background
+                        color: Color(
+                          0xFF2B52C3,
+                        ), // Vibrant blue for icon background
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
