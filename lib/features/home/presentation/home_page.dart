@@ -50,54 +50,45 @@ class HomePage extends ConsumerWidget {
           ref.invalidate(popularProductsProvider);
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
           children: [
             const _QuickActions(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             const _HowToBanner(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
             Text(
               'Nearest Pharmacies',
-              style: AppTypography.h4.copyWith(color: AppColors.primary),
+              style: AppTypography.h4.copyWith(
+                color: AppColors.primary,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 10),
             pharmacies.when(
-              data: (items) =>
-                  _PharmacyCards(pharmacies: items.take(3).toList()),
+              data: (items) => _PharmacyCards(pharmacies: items),
               loading: () => const SizedBox(
-                height: 144,
+                height: 285,
                 child: Center(child: CircularProgressIndicator()),
               ),
               error: (_, __) => const SizedBox.shrink(),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
             const _BenefitsStrip(),
-            const SizedBox(height: 13),
+            const SizedBox(height: 18),
             Text(
               'Popular Product',
-              style: AppTypography.h4.copyWith(color: AppColors.primary),
-            ),
-            const SizedBox(height: 7),
-            products.when(
-              data: (items) => Row(
-                children: items
-                    .take(3)
-                    .map(
-                      (p) => Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 7),
-                          child: _CompactProductCard(
-                            product: p,
-                            onAdd: () =>
-                                ref.read(cartProvider.notifier).addToCart(p),
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
+              style: AppTypography.h4.copyWith(
+                color: AppColors.primary,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
               ),
+            ),
+            const SizedBox(height: 10),
+            products.when(
+              data: (items) => _PopularProducts(products: items),
               loading: () => const SizedBox(
-                height: 170,
+                height: 220,
                 child: Center(child: CircularProgressIndicator()),
               ),
               error: (_, __) => const SizedBox.shrink(),
@@ -201,7 +192,6 @@ class _HowToBanner extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // 3D Illustration Thumbnail
               const AppImage(
                 imageUrl: 'assets/images/image.png',
                 width: 53,
@@ -209,8 +199,6 @@ class _HowToBanner extends StatelessWidget {
                 fit: BoxFit.contain,
               ),
               const SizedBox(width: 10),
-
-              // Text Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,8 +228,6 @@ class _HowToBanner extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-
-              // Right Action: Dark Navy Play Button
               Container(
                 width: 38,
                 height: 38,
@@ -258,8 +244,6 @@ class _HowToBanner extends StatelessWidget {
               const SizedBox(width: 4),
             ],
           ),
-
-          // Time Badge Pill at absolute bottom right
           Positioned(
             bottom: 0,
             right: 0,
@@ -292,180 +276,172 @@ class _PharmacyCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final gap = constraints.maxWidth >= 760 ? 24.0 : 6.0;
-        final cardWidth = (constraints.maxWidth - gap * 2) / 3;
-        final rowHeight = cardWidth * (310 / 292);
-
-        return SizedBox(
-          height: rowHeight,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var index = 0; index < pharmacies.length; index++) ...[
-                Expanded(
-                  child: SizedBox(
-                    height: rowHeight,
-                    child: FittedBox(
-                      fit: BoxFit.contain,
-                      alignment: Alignment.topLeft,
-                      child: SizedBox(
-                        width: 292,
-                        height: 310,
-                        child: _CompactPharmacyCard(
-                          pharmacy: pharmacies[index],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (index != pharmacies.length - 1) SizedBox(width: gap),
-              ],
-            ],
-          ),
-        );
-      },
+    return SizedBox(
+      height: 285,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: pharmacies.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final pharmacy = pharmacies[index];
+          return _PharmacyCardTile(pharmacy: pharmacy);
+        },
+      ),
     );
   }
 }
 
-class _CompactPharmacyCard extends StatelessWidget {
+class _PharmacyCardTile extends StatelessWidget {
   final PharmacyModel pharmacy;
-  const _CompactPharmacyCard({required this.pharmacy});
 
-  static const _purple = Color(0xFF6C63E8);
+  const _PharmacyCardTile({required this.pharmacy});
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        physics: const NeverScrollableScrollPhysics(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                AppImage(
-                  imageUrl:
-                      pharmacy.imageUrl ?? 'assets/images/nearby_pharmacy.png',
-                  height: 155,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          color: Color(0xFFFFA21A),
-                          size: 15,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          pharmacy.rating.toStringAsFixed(1),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            height: 1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+  Widget build(BuildContext context) {
+    return Container(
+      width: 250,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A0F172A),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              AppImage(
+                imageUrl:
+                    pharmacy.imageUrl ?? 'assets/images/nearby_pharmacy.png',
+                height: 130,
+                width: 250,
+                fit: BoxFit.cover,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(13)),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF001B50),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 8, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pharmacy.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  _InfoRow(
-                    icon: Icons.location_on_outlined,
-                    text: pharmacy.address,
-                    maxLines: 1,
-                  ),
-                  const SizedBox(height: 4),
-                  _InfoRow(icon: Icons.access_time, text: pharmacy.hours),
-                  const SizedBox(height: 8),
-                  Row(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: _ActionPill(
-                          icon: Icons.access_time,
-                          label: pharmacy.eta,
-                          iconColor: const Color(0xFF169BFF),
-                        ),
+                      const Icon(
+                        Icons.star_rounded,
+                        color: Color(0xFFFFA21A),
+                        size: 14,
                       ),
-                      const SizedBox(width: 6),
-                      const Expanded(
-                        child: _ActionPill(
-                          icon: Icons.location_on,
-                          label: 'Location',
-                          iconColor: Color(0xFF22B35C),
-                          showMapAccent: true,
+                      const SizedBox(width: 3),
+                      Text(
+                        pharmacy.rating.toStringAsFixed(1),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
-        ),
-      );
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final int maxLines;
-
-  const _InfoRow({required this.icon, required this.text, this.maxLines = 1});
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(icon, size: 17, color: _CompactPharmacyCard._purple),
-      const SizedBox(width: 5),
-      Expanded(
-        child: Text(
-          text,
-          maxLines: maxLines,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 12,
-            height: 1.18,
-            color: Color(0xFF7A7A80),
+            ],
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pharmacy.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF001B50),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 15,
+                      color: Color(0xFF6C63E8),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        pharmacy.address,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.access_time_rounded,
+                      size: 15,
+                      color: Color(0xFF6C63E8),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      pharmacy.hours,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ActionPill(
+                        icon: Icons.access_time,
+                        label: pharmacy.eta,
+                        iconColor: const Color(0xFF169BFF),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: _ActionPill(
+                        icon: Icons.location_on,
+                        label: 'Location',
+                        iconColor: Color(0xFF22B35C),
+                        showMapAccent: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
-    ],
-  );
+    );
+  }
 }
 
 class _ActionPill extends StatelessWidget {
@@ -483,44 +459,44 @@ class _ActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 34,
-    padding: const EdgeInsets.symmetric(horizontal: 10),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xFFBCC8EA), width: 1.5),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x26001B50),
-          blurRadius: 5,
-          offset: Offset(0, 2),
-        ),
-      ],
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 18, color: iconColor),
-        if (showMapAccent)
-          const Padding(
-            padding: EdgeInsets.only(left: 1),
-            child: Icon(Icons.circle, size: 5, color: Color(0xFFFFC107)),
-          ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFBCC8EA), width: 1.5),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1A001B50),
+              blurRadius: 4,
+              offset: Offset(0, 2),
             ),
-          ),
+          ],
         ),
-      ],
-    ),
-  );
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 16, color: iconColor),
+            if (showMapAccent)
+              const Padding(
+                padding: EdgeInsets.only(left: 1),
+                child: Icon(Icons.circle, size: 4, color: Color(0xFFFFC107)),
+              ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class _BenefitsStrip extends StatelessWidget {
@@ -529,15 +505,22 @@ class _BenefitsStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       (Icons.inventory_2_outlined, 'Biggest Supply of\nMedicines'),
-      (Icons.storefront, 'Licensed\nPharmacies'),
+      (Icons.storefront_outlined, 'Licensed\nPharmacies'),
       (Icons.sell_outlined, 'Best Price'),
-      (Icons.delivery_dining, 'Delivered in\n45 min.'),
+      (Icons.delivery_dining_outlined, 'Delivered in\n45 min.'),
     ];
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(4),
+        color: const Color(0xFF001B50),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 6,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: items
@@ -545,15 +528,15 @@ class _BenefitsStrip extends StatelessWidget {
               (item) => Expanded(
                 child: Column(
                   children: [
-                    Icon(item.$1, color: Colors.white, size: 19),
-                    const SizedBox(height: 4),
+                    Icon(item.$1, color: Colors.white, size: 22),
+                    const SizedBox(height: 6),
                     Text(
                       item.$2,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 7.5,
-                        height: 1.1,
+                        fontSize: 9.5,
+                        height: 1.15,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -567,92 +550,150 @@ class _BenefitsStrip extends StatelessWidget {
   }
 }
 
-class _CompactProductCard extends StatelessWidget {
-  final ProductModel product;
-  final VoidCallback onAdd;
-  const _CompactProductCard({required this.product, required this.onAdd});
+class _PopularProducts extends StatelessWidget {
+  final List<ProductModel> products;
+
+  const _PopularProducts({required this.products});
+
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () => context.pushNamed(
-      RouteNames.productDetail,
-      pathParameters: {'id': product.id},
-    ),
-    child: Container(
-      height: 174,
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(5),
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 220,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: products.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final product = products[index];
+          return _PopularProductTile(product: product);
+        },
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              color: const Color(0xFFF5F8FC),
-              child: AppImage(
-                imageUrl: product.imageUrl,
-                width: double.infinity,
-                fit: BoxFit.contain,
-                borderRadius: BorderRadius.circular(4),
+    );
+  }
+}
+
+class _PopularProductTile extends ConsumerWidget {
+  final ProductModel product;
+
+  const _PopularProductTile({required this.product});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return GestureDetector(
+      onTap: () => context.pushNamed(
+        RouteNames.productDetail,
+        pathParameters: {'id': product.id},
+      ),
+      child: Container(
+        width: 165,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x06000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (product.isOtc)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'OTC Medicine',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF2563EB),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 6),
+            Expanded(
+              child: Center(
+                child: AppImage(
+                  imageUrl: product.imageUrl,
+                  height: 85,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  borderRadius: BorderRadius.circular(6),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            product.isOtc ? 'OTC Medicine' : 'Medicine',
-            style: const TextStyle(fontSize: 6.5, color: AppColors.primary),
-          ),
-          Text(
-            '${product.name} ${product.strength}',
-            maxLines: 2,
-            style: const TextStyle(
-              fontSize: 8,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary,
+            const SizedBox(height: 6),
+            Text(
+              '${product.name} ${product.strength}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
+              ),
             ),
-          ),
-          Text(
-            product.form,
-            style: const TextStyle(
-              fontSize: 6.5,
-              color: AppColors.textSecondary,
+            const SizedBox(height: 2),
+            Text(
+              product.form,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                color: Color(0xFF64748B),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
                   CurrencyFormatter.format(product.price),
                   style: const TextStyle(
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF001B50),
                   ),
                 ),
-              ),
-              InkWell(
-                onTap: onAdd,
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Icon(
-                    Icons.add_shopping_cart,
-                    size: 12,
-                    color: Colors.white,
+                InkWell(
+                  onTap: () {
+                    ref.read(cartProvider.notifier).addToCart(product);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('${product.name} added to cart!'),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF001B50),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.shopping_cart_outlined,
+                      size: 15,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 final pharmaciesProvider = FutureProvider(
