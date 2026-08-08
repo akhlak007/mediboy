@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/providers/repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/order_card.dart';
 import '../../../core/widgets/loading_skeleton.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
+import '../../address/presentation/providers/address_provider.dart';
+import '../../address/presentation/delivery_addresses_sheet.dart';
+import '../../cart/presentation/providers/cart_provider.dart';
 import '../domain/models/order_model.dart';
 import '../../../app/router/route_names.dart';
 
@@ -40,44 +44,223 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   Widget build(BuildContext context) {
     final selectedStatus = ref.watch(orderFilterStatusProvider);
     final ordersAsync = ref.watch(ordersListProvider);
+    final activeAddressAsync = ref.watch(activeAddressProvider);
+    final activeLocationText = activeAddressAsync.when(
+      data: (addr) => addr?.fullAddressText ?? 'Select Delivery Address',
+      loading: () => 'Loading address...',
+      error: (_, __) => 'Select Delivery Address',
+    );
+    final cartItems = ref.watch(cartProvider).totalItemCount;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.canPop()
-              ? context.pop()
-              : context.goNamed(RouteNames.home),
-        ),
-        title: const Text(
-          'My Orders',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF0F172A),
-          ),
-        ),
-      ),
       body: Column(
         children: [
+          // Home-style Navy App Bar adapted for My Orders
+          Container(
+            color: AppColors.primary,
+            padding: EdgeInsets.fromLTRB(
+              14,
+              MediaQuery.of(context).padding.top + 8,
+              14,
+              14,
+            ),
+            child: Column(
+              children: [
+                // Top Row: Location Selector, Page Title, Action Badges
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => DeliveryAddressesSheet.show(context),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.white38),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Icon(
+                                Icons.location_on_outlined,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    activeLocationText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  Row(
+                                    children: const [
+                                      Text(
+                                        'Delivery Location',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.white70,
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 14,
+                                        color: Colors.white70,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    // Action Icons: Notifications & Cart
+                    _HeaderIconBadge(
+                      icon: Icons.notifications_none_rounded,
+                      badge: 3,
+                      onTap: () => context.pushNamed(RouteNames.notifications),
+                    ),
+                    const SizedBox(width: 8),
+                    _HeaderIconBadge(
+                      icon: Icons.shopping_cart_outlined,
+                      badge: cartItems,
+                      onTap: () => context.goNamed(RouteNames.cart),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Search & Filter Bar inside navy app bar
+                Row(
+                  children: [
+                    // Status Filter Dropdown Pill
+                    PopupMenuButton<OrderStatus?>(
+                      onSelected: (value) =>
+                          ref.read(orderFilterStatusProvider.notifier).state =
+                              value,
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: null,
+                          child: Text('All Status'),
+                        ),
+                        ...OrderStatus.values.map(
+                          (s) => PopupMenuItem(value: s, child: Text(s.label)),
+                        ),
+                      ],
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              selectedStatus?.label ?? 'All Status',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+
+                    // Search Input Pill
+                    Expanded(
+                      child: Container(
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (val) =>
+                              ref
+                                      .read(orderSearchQueryProvider.notifier)
+                                      .state =
+                                  val,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF0F172A),
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Search by Order ID',
+                            hintStyle: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF94A3B8),
+                            ),
+                            prefixIcon: Icon(
+                              Icons.search_rounded,
+                              size: 18,
+                              color: Color(0xFF94A3B8),
+                            ),
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(vertical: 8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Scrollable Orders Body
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Order Summary Title & Stat Cards Section
-                  const Text(
-                    'Order Summary',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
-                    ),
+                  // Section Header: My Orders Summary
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: const [
+                      Text(
+                        'Order Summary',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        'Real-time status',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
 
@@ -121,99 +304,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                           label: 'Delivered',
                           bgColor: Color(0xFFF0FDF4),
                           iconCircleColor: Color(0xFF10B981),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Search & Status Filter Row
-                  Row(
-                    children: [
-                      // All Status Dropdown Pill
-                      PopupMenuButton<OrderStatus?>(
-                        onSelected: (value) =>
-                            ref.read(orderFilterStatusProvider.notifier).state =
-                                value,
-                        itemBuilder: (_) => [
-                          const PopupMenuItem(
-                            value: null,
-                            child: Text('All Status'),
-                          ),
-                          ...OrderStatus.values.map(
-                            (s) =>
-                                PopupMenuItem(value: s, child: Text(s.label)),
-                          ),
-                        ],
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: Row(
-                            children: [
-                              Text(
-                                selectedStatus?.label ?? 'All Status',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 18,
-                                color: Color(0xFF2563EB),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-
-                      // Search Input Pill
-                      Expanded(
-                        child: Container(
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: TextField(
-                            controller: _searchController,
-                            onChanged: (val) =>
-                                ref
-                                        .read(orderSearchQueryProvider.notifier)
-                                        .state =
-                                    val,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF0F172A),
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: 'Search by Order ID',
-                              hintStyle: TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF94A3B8),
-                              ),
-                              prefixIcon: Icon(
-                                Icons.search_rounded,
-                                size: 18,
-                                color: Color(0xFF94A3B8),
-                              ),
-                              border: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(
-                                vertical: 10,
-                              ),
-                            ),
-                          ),
                         ),
                       ),
                     ],
@@ -343,7 +433,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
       ),
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: 2,
-        cartBadge: 3,
+        cartBadge: cartItems,
         orderBadge: 3,
         onTap: (index) => _handleNavigation(context, index),
       ),
@@ -427,6 +517,62 @@ class _StatCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HeaderIconBadge extends StatelessWidget {
+  final IconData icon;
+  final int badge;
+  final VoidCallback onTap;
+
+  const _HeaderIconBadge({
+    required this.icon,
+    required this.badge,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.white38),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(icon, color: Colors.white, size: 18),
+          ),
+        ),
+        if (badge > 0)
+          Positioned(
+            right: -4,
+            top: -6,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: const BoxDecoration(
+                color: Color(0xFFE11D48),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                badge > 9 ? '9+' : '$badge',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

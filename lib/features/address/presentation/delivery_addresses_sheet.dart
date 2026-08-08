@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_modal_sheet.dart';
 import '../../../core/widgets/address_card.dart';
-import '../../../core/widgets/buttons/app_button.dart';
 import '../../../core/widgets/loading_skeleton.dart';
 import '../../../core/widgets/empty_state.dart';
 import 'providers/address_provider.dart';
@@ -16,6 +16,9 @@ class DeliveryAddressesSheet extends ConsumerWidget {
     return AppModalSheet.show(
       context: context,
       title: 'Delivery Addresses',
+      subtitle: 'Manage your delivery addresses',
+      headerIcon: Icons.location_on_outlined,
+      headerBackgroundColor: AppColors.primary,
       child: const DeliveryAddressesSheet(),
     );
   }
@@ -74,13 +77,38 @@ class DeliveryAddressesSheet extends ConsumerWidget {
           ),
           error: (err, stack) => const Text('Error loading addresses'),
         ),
-        const SizedBox(height: AppSpacing.spaceXl),
-        AppButton(
-          label: '+ Add New Address',
-          variant: AppButtonVariant.secondary,
-          onPressed: () {
+        const SizedBox(height: AppSpacing.spaceLg),
+        InkWell(
+          onTap: () {
             AddAddressSheet.show(context);
           },
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: const Color(0xFFCBD5E1),
+                width: 1.2,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.add, size: 18, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Text(
+                  'Add New Address',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );

@@ -30,7 +30,7 @@ class ProductDetailPage extends ConsumerStatefulWidget {
 }
 
 class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
-  int _quantity = 1;
+  final int _quantity = 1;
 
   void _navigate(BuildContext context, int index) {
     final routes = [
@@ -228,11 +228,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.spaceMd),
                 decoration: BoxDecoration(
-                  color: AppColors.statusPendingBg.withOpacity(0.5),
+                  color: AppColors.statusPendingBg.withValues(alpha: 0.5),
                   borderRadius: AppRadius.borderLg,
                   border: Border.all(
                     color: AppColors.statusPendingForeground
-                        .withOpacity(0.3),
+                        .withValues(alpha: 0.3),
                   ),
                 ),
                 child: Column(
@@ -342,7 +342,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Icon(icon, size: 14, color: color),
     );

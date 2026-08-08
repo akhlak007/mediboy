@@ -35,7 +35,7 @@ class StatusStepper extends StatelessWidget {
           color: AppColors.statusCancelledBg,
           borderRadius: AppRadius.borderLg,
           border: Border.all(
-            color: AppColors.statusCancelledForeground.withOpacity(0.3),
+            color: AppColors.statusCancelledForeground.withValues(alpha: 0.3),
           ),
         ),
         child: Row(
