@@ -48,34 +48,29 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: isDesktop
-          ? MediboyHeader(
-              activeLocationText: activeAddressAsync.value?.fullAddressText ??
-                  'Chasara, Fatullah',
-              cartItemCount: cartState.totalItemCount > 0 ? cartState.totalItemCount : 4,
-              cartTotalPrice: dueAmount,
-              isAuthenticated: authState.status == AuthStatus.authenticated,
-              onChangeLocationTap: () => DeliveryAddressesSheet.show(context),
-              onSearchTap: () => context.pushNamed(RouteNames.search),
-              onCartTap: () => context.pushNamed(RouteNames.cart),
-              onLoginTap: () => context.pushNamed(RouteNames.login),
-              onNotificationTap: () => context.pushNamed(RouteNames.notifications),
-            )
-          : PreferredSize(
-              preferredSize: const Size.fromHeight(126),
-              child: MediboyHeader(
-                activeLocationText: activeAddressAsync.value?.fullAddressText ??
-                    'Chasara, Fatullah',
-                cartItemCount: cartState.totalItemCount > 0 ? cartState.totalItemCount : 4,
-                cartTotalPrice: dueAmount,
-                isAuthenticated: authState.status == AuthStatus.authenticated,
-                onChangeLocationTap: () => DeliveryAddressesSheet.show(context),
-                onSearchTap: () => context.pushNamed(RouteNames.search),
-                onCartTap: () => context.pushNamed(RouteNames.cart),
-                onLoginTap: () => context.pushNamed(RouteNames.login),
-                onNotificationTap: () => context.pushNamed(RouteNames.notifications),
-              ),
-            ),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0.5,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              context.pop();
+            } else {
+              context.goNamed(RouteNames.cart);
+            }
+          },
+        ),
+        title: const Text(
+          'Confirm Order',
+          style: TextStyle(
+            color: Color(0xFF0F172A),
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        centerTitle: false,
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Column(

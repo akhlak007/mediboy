@@ -31,7 +31,29 @@ class OrderDetailPage extends ConsumerWidget {
     final orderAsync = ref.watch(orderDetailProvider(orderNumber));
 
     return Scaffold(
-      appBar: AppBar(title: Text('Order Details ($orderNumber)')),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0.5,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              context.pop();
+            } else {
+              context.goNamed(RouteNames.orders);
+            }
+          },
+        ),
+        title: Text(
+          'Order Details ($orderNumber)',
+          style: const TextStyle(
+            color: Color(0xFF0F172A),
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        centerTitle: false,
+      ),
       body: orderAsync.when(
         data: (order) {
           if (order == null) {

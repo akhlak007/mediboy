@@ -54,382 +54,300 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      body: Column(
-        children: [
-          // Home-style Navy App Bar adapted for My Orders
-          Container(
-            color: AppColors.primary,
-            padding: EdgeInsets.fromLTRB(
-              14,
-              MediaQuery.of(context).padding.top + 8,
-              14,
-              14,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0.5,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
+          onPressed: () => context.goNamed(RouteNames.home),
+        ),
+        title: const Text(
+          'My Orders',
+          style: TextStyle(
+            color: Color(0xFF0F172A),
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        centerTitle: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search, color: Color(0xFF0F172A)),
+            onPressed: () {
+              ref.read(orderSearchQueryProvider.notifier).state =
+                  ref.watch(orderSearchQueryProvider).isEmpty ? 'MB' : '';
+            },
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Section Title: Order Summary
+            const Text(
+              'Order Summary',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
+              ),
             ),
-            child: Column(
-              children: [
-                // Top Row: Location Selector, Page Title, Action Badges
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => DeliveryAddressesSheet.show(context),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                border: Border.all(color: Colors.white38),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Icon(
-                                Icons.location_on_outlined,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    activeLocationText,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  Row(
-                                    children: const [
-                                      Text(
-                                        'Delivery Location',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.white70,
-                                        ),
-                                      ),
-                                      Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                        size: 14,
-                                        color: Colors.white70,
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Action Icons: Notifications & Cart
-                    _HeaderIconBadge(
-                      icon: Icons.notifications_none_rounded,
-                      badge: 3,
-                      onTap: () => context.pushNamed(RouteNames.notifications),
-                    ),
-                    const SizedBox(width: 8),
-                    _HeaderIconBadge(
-                      icon: Icons.shopping_cart_outlined,
-                      badge: cartItems,
-                      onTap: () => context.goNamed(RouteNames.cart),
-                    ),
-                  ],
+            const SizedBox(height: 12),
+
+            // 4 Stat Cards Row
+            Row(
+              children: const [
+                Expanded(
+                  child: _StatCard(
+                    icon: Icons.shopping_bag_outlined,
+                    count: '2',
+                    label: 'Pending',
+                    bgColor: Color(0xFFFFF7ED),
+                    iconCircleColor: Color(0xFFF97316),
+                  ),
                 ),
-                const SizedBox(height: 12),
-
-                // Search & Filter Bar inside navy app bar
-                Row(
-                  children: [
-                    // Status Filter Dropdown Pill
-                    PopupMenuButton<OrderStatus?>(
-                      onSelected: (value) =>
-                          ref.read(orderFilterStatusProvider.notifier).state =
-                              value,
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(
-                          value: null,
-                          child: Text('All Status'),
-                        ),
-                        ...OrderStatus.values.map(
-                          (s) => PopupMenuItem(value: s, child: Text(s.label)),
-                        ),
-                      ],
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              selectedStatus?.label ?? 'All Status',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 16,
-                              color: AppColors.primary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-
-                    // Search Input Pill
-                    Expanded(
-                      child: Container(
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: (val) =>
-                              ref
-                                      .read(orderSearchQueryProvider.notifier)
-                                      .state =
-                                  val,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF0F172A),
-                          ),
-                          decoration: const InputDecoration(
-                            hintText: 'Search by Order ID',
-                            hintStyle: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF94A3B8),
-                            ),
-                            prefixIcon: Icon(
-                              Icons.search_rounded,
-                              size: 18,
-                              color: Color(0xFF94A3B8),
-                            ),
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(vertical: 8),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                SizedBox(width: 8),
+                Expanded(
+                  child: _StatCard(
+                    icon: Icons.assignment_outlined,
+                    count: '5',
+                    label: 'Confirmed',
+                    bgColor: Color(0xFFEFF6FF),
+                    iconCircleColor: Color(0xFF3B82F6),
+                  ),
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: _StatCard(
+                    icon: Icons.two_wheeler_outlined,
+                    count: '1',
+                    label: 'On The Way',
+                    bgColor: Color(0xFFFEFCE8),
+                    iconCircleColor: Color(0xFFEAB308),
+                  ),
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: _StatCard(
+                    icon: Icons.all_inbox_outlined,
+                    count: '12',
+                    label: 'Delivered',
+                    bgColor: Color(0xFFECFDF5),
+                    iconCircleColor: Color(0xFF10B981),
+                  ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 14),
 
-          // Scrollable Orders Body
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Section Header: My Orders Summary
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: const [
-                      Text(
-                        'Order Summary',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        'Real-time status',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  // 4 Stat Cards Row
-                  Row(
-                    children: const [
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.shopping_bag_outlined,
-                          count: '2',
-                          label: 'Pending',
-                          bgColor: Color(0xFFFFF2EE),
-                          iconCircleColor: Color(0xFFFF6B4A),
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.assignment_outlined,
-                          count: '5',
-                          label: 'Confirmed',
-                          bgColor: Color(0xFFEFF6FF),
-                          iconCircleColor: Color(0xFF3B82F6),
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.two_wheeler_rounded,
-                          count: '1',
-                          label: 'On The Way',
-                          bgColor: Color(0xFFFFFBEB),
-                          iconCircleColor: Color(0xFFF59E0B),
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.task_alt_rounded,
-                          count: '12',
-                          label: 'Delivered',
-                          bgColor: Color(0xFFF0FDF4),
-                          iconCircleColor: Color(0xFF10B981),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Orders List Body
-                  ordersAsync.when(
-                    data: (orders) {
-                      if (orders.isEmpty) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 40),
-                          child: EmptyState(
-                            icon: Icons.assignment_outlined,
-                            title: 'No Orders Found',
-                            description:
-                                'No orders match your filter criteria.',
-                            buttonLabel: 'Explore Medicines',
-                            onAction: () => context.goNamed(RouteNames.home),
+            // Controls Bar: All Status Filter & Search Input
+            Row(
+              children: [
+                // Status Filter Dropdown Pill
+                PopupMenuButton<OrderStatus?>(
+                  onSelected: (value) =>
+                      ref.read(orderFilterStatusProvider.notifier).state =
+                          value,
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: null,
+                      child: Text('All Status'),
+                    ),
+                    ...OrderStatus.values.map(
+                      (s) => PopupMenuItem(value: s, child: Text(s.label)),
+                    ),
+                  ],
+                  child: Container(
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          selectedStatus?.label ?? 'All Status',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
                           ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: Color(0xFF3B82F6),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+
+                // Search Input Pill
+                Expanded(
+                  child: Container(
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (val) => ref
+                          .read(orderSearchQueryProvider.notifier)
+                          .state = val,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF0F172A),
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Search by Order ID',
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          size: 18,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(vertical: 8),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Orders List Body
+            ordersAsync.when(
+              data: (orders) {
+                if (orders.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: EmptyState(
+                      icon: Icons.assignment_outlined,
+                      title: 'No Orders Found',
+                      description: 'No orders match your filter criteria.',
+                      buttonLabel: 'Explore Medicines',
+                      onAction: () => context.goNamed(RouteNames.home),
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: [
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: orders.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final order = orders[index];
+                        return OrderCard(
+                          order: order,
+                          onViewDetails: () {
+                            context.pushNamed(
+                              RouteNames.orderDetail,
+                              pathParameters: {
+                                'orderNumber': order.orderNumber,
+                              },
+                            );
+                          },
+                          onCancelOrder: () async {
+                            await ref
+                                .read(orderRepositoryProvider)
+                                .cancelOrder(order.orderNumber);
+                            ref.invalidate(ordersListProvider);
+                          },
                         );
-                      }
+                      },
+                    ),
+                    const SizedBox(height: 16),
 
-                      return Column(
-                        children: [
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: orders.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final order = orders[index];
-                              return OrderCard(
-                                order: order,
-                                onViewDetails: () {
-                                  context.pushNamed(
-                                    RouteNames.orderDetail,
-                                    pathParameters: {
-                                      'orderNumber': order.orderNumber,
-                                    },
-                                  );
-                                },
-                                onCancelOrder: () async {
-                                  await ref
-                                      .read(orderRepositoryProvider)
-                                      .cancelOrder(order.orderNumber);
-                                  ref.invalidate(ordersListProvider);
-                                },
-                              );
-                            },
+                    // Pagination Footer Row
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Showing 1–${orders.length} of 84 orders',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF64748B),
                           ),
-                          const SizedBox(height: 16),
-
-                          // Pagination Footer Row
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                          child: Row(
+                            children: const [
                               Text(
-                                'Showing 1–${orders.length} of 84 orders',
-                                style: const TextStyle(
+                                'Per page: ',
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: Color(0xFF64748B),
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
+                              Text(
+                                '20',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: const Color(0xFFE2E8F0),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: const [
-                                    Text(
-                                      'Per page: ',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xFF64748B),
-                                      ),
-                                    ),
-                                    Text(
-                                      '20',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                    SizedBox(width: 4),
-                                    Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      size: 16,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ],
-                                ),
+                              ),
+                              SizedBox(width: 4),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color: Color(0xFF64748B),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
-                        ],
-                      );
-                    },
-                    loading: () => ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: 3,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (_, __) => LoadingSkeleton.card(height: 160),
+                        ),
+                      ],
                     ),
-                    error: (_, __) => const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 30),
-                      child: Center(child: Text('Error loading orders')),
-                    ),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                  ],
+                );
+              },
+              loading: () => ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: 3,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (_, __) => LoadingSkeleton.card(height: 160),
+              ),
+              error: (_, __) => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 30),
+                child: Center(child: Text('Error loading orders')),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: 2,
