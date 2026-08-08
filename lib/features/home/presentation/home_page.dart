@@ -587,7 +587,7 @@ class _PopularProductTile extends ConsumerWidget {
         pathParameters: {'id': product.id},
       ),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 172),
+        height: 172,
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: Colors.white,
