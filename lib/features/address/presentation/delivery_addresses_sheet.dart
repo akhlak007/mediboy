@@ -8,6 +8,7 @@ import '../../../core/widgets/loading_skeleton.dart';
 import '../../../core/widgets/empty_state.dart';
 import 'providers/address_provider.dart';
 import 'add_address_sheet.dart';
+import '../../home/presentation/home_page.dart';
 
 class DeliveryAddressesSheet extends ConsumerWidget {
   const DeliveryAddressesSheet({super.key});
@@ -43,18 +44,23 @@ class DeliveryAddressesSheet extends ConsumerWidget {
               );
             }
 
+            final visibleAddresses = addresses.take(3).toList();
             return ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: addresses.length,
+              itemCount: visibleAddresses.length,
               separatorBuilder: (_, __) =>
                   const SizedBox(height: AppSpacing.spaceMd),
               itemBuilder: (context, index) {
-                final addr = addresses[index];
+                final addr = visibleAddresses[index];
                 return AddressCard(
                   address: addr,
-                  onSelectActive: () {
-                    ref.read(activeAddressProvider.notifier).setActive(addr.id);
+                  onSelectActive: () async {
+                    await ref
+                        .read(activeAddressProvider.notifier)
+                        .setActive(addr.id);
+                    ref.invalidate(pharmaciesProvider);
+                    ref.invalidate(popularProductsProvider);
                   },
                   onEdit: () {
                     AddAddressSheet.show(context, initialAddress: addr);
@@ -88,10 +94,7 @@ class DeliveryAddressesSheet extends ConsumerWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xFFCBD5E1),
-                width: 1.2,
-              ),
+              border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,

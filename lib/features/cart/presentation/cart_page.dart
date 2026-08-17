@@ -37,7 +37,8 @@ class _CartPageState extends ConsumerState<CartPage> {
               mrp: '৳25.00',
               qtyText: 'Qty: 30 Capsule',
               totalPrice: 750,
-              imageUrl: 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=500&auto=format&fit=crop&q=80',
+              imageUrl:
+                  'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=500&auto=format&fit=crop&q=80',
             ),
             _DummyCartItem(
               id: 'prod_1c',
@@ -45,7 +46,8 @@ class _CartPageState extends ConsumerState<CartPage> {
               mrp: '৳10.00',
               qtyText: 'Qty: 40 Tablet',
               totalPrice: 400,
-              imageUrl: 'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=500&auto=format&fit=crop&q=80',
+              imageUrl:
+                  'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=500&auto=format&fit=crop&q=80',
             ),
             _DummyCartItem(
               id: 'prod_1b',
@@ -53,18 +55,24 @@ class _CartPageState extends ConsumerState<CartPage> {
               mrp: '৳11.00',
               qtyText: 'Qty: 80 Capsule',
               totalPrice: 880,
-              imageUrl: 'https://images.unsplash.com/photo-1577401239170-897942555fb3?w=500&auto=format&fit=crop&q=80',
+              imageUrl:
+                  'https://images.unsplash.com/photo-1577401239170-897942555fb3?w=500&auto=format&fit=crop&q=80',
             ),
           ];
 
-    final calculatedTotal = cartState.subtotal > 0 ? cartState.subtotal : 2170.0;
-    final totalItemCount = cartState.totalItemCount > 0 ? cartState.totalItemCount : 4;
+    final calculatedTotal = cartState.subtotal > 0
+        ? cartState.subtotal
+        : 2170.0;
+    final totalItemCount = cartState.totalItemCount > 0
+        ? cartState.totalItemCount
+        : 4;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: isDesktop
           ? MediboyHeader(
-              activeLocationText: activeAddressAsync.value?.fullAddressText ??
+              activeLocationText:
+                  activeAddressAsync.value?.fullAddressText ??
                   'Chasara, Fatullah',
               cartItemCount: totalItemCount,
               cartTotalPrice: calculatedTotal,
@@ -73,12 +81,14 @@ class _CartPageState extends ConsumerState<CartPage> {
               onSearchTap: () => context.pushNamed(RouteNames.search),
               onCartTap: () => context.pushNamed(RouteNames.cart),
               onLoginTap: () => context.pushNamed(RouteNames.login),
-              onNotificationTap: () => context.pushNamed(RouteNames.notifications),
+              onNotificationTap: () =>
+                  context.pushNamed(RouteNames.notifications),
             )
           : PreferredSize(
               preferredSize: const Size.fromHeight(126),
               child: MediboyHeader(
-                activeLocationText: activeAddressAsync.value?.fullAddressText ??
+                activeLocationText:
+                    activeAddressAsync.value?.fullAddressText ??
                     'Chasara, Fatullah',
                 cartItemCount: totalItemCount,
                 cartTotalPrice: calculatedTotal,
@@ -87,7 +97,8 @@ class _CartPageState extends ConsumerState<CartPage> {
                 onSearchTap: () => context.pushNamed(RouteNames.search),
                 onCartTap: () => context.pushNamed(RouteNames.cart),
                 onLoginTap: () => context.pushNamed(RouteNames.login),
-                onNotificationTap: () => context.pushNamed(RouteNames.notifications),
+                onNotificationTap: () =>
+                    context.pushNamed(RouteNames.notifications),
               ),
             ),
       body: Center(
@@ -145,9 +156,16 @@ class _CartPageState extends ConsumerState<CartPage> {
                           context.goNamed(RouteNames.home);
                         }
                       },
-                      icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF94A3B8)),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: Color(0xFF94A3B8),
+                      ),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
                     ),
                   ],
                 ),
@@ -158,10 +176,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
                   'Review your items and proceed to checkout',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF64748B),
-                  ),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                 ),
               ),
               const Divider(height: 24, color: Color(0xFFF1F5F9)),
@@ -170,7 +185,10 @@ class _CartPageState extends ConsumerState<CartPage> {
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   itemCount: cartItemsList.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
@@ -186,7 +204,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                         imageUrl: item.imageUrl,
                         onAddMore: () {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Increased quantity for ${item.name}')),
+                            SnackBar(
+                              content: Text(
+                                'Increased quantity for ${item.name}',
+                              ),
+                            ),
                           );
                         },
                         onRemove: () {
@@ -208,7 +230,9 @@ class _CartPageState extends ConsumerState<CartPage> {
                       totalPrice: cartItem.totalPrice.toInt(),
                       imageUrl: p.imageUrl,
                       onAddMore: () {
-                        ref.read(cartProvider.notifier).updateQuantity(p.id, cartItem.quantity + 1);
+                        ref
+                            .read(cartProvider.notifier)
+                            .updateQuantity(p.id, cartItem.quantity + 1);
                       },
                       onRemove: () {
                         ref.read(cartProvider.notifier).removeFromCart(p.id);
@@ -266,7 +290,9 @@ class _CartPageState extends ConsumerState<CartPage> {
                       children: [
                         Expanded(
                           child: GestureDetector(
-                            onTap: () => setState(() => _selectedDeliveryType = 'Home Delivery'),
+                            onTap: () => setState(
+                              () => _selectedDeliveryType = 'Home Delivery',
+                            ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               decoration: BoxDecoration(
@@ -285,7 +311,8 @@ class _CartPageState extends ConsumerState<CartPage> {
                                   Icon(
                                     Icons.home_outlined,
                                     size: 18,
-                                    color: _selectedDeliveryType == 'Home Delivery'
+                                    color:
+                                        _selectedDeliveryType == 'Home Delivery'
                                         ? Colors.white
                                         : const Color(0xFF333082),
                                   ),
@@ -295,14 +322,21 @@ class _CartPageState extends ConsumerState<CartPage> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: _selectedDeliveryType == 'Home Delivery'
+                                      color:
+                                          _selectedDeliveryType ==
+                                              'Home Delivery'
                                           ? Colors.white
                                           : const Color(0xFF333082),
                                     ),
                                   ),
-                                  if (_selectedDeliveryType == 'Home Delivery') ...[
+                                  if (_selectedDeliveryType ==
+                                      'Home Delivery') ...[
                                     const SizedBox(width: 6),
-                                    const Icon(Icons.check_rounded, size: 16, color: Colors.white),
+                                    const Icon(
+                                      Icons.check_rounded,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
                                   ],
                                 ],
                               ),
@@ -312,7 +346,9 @@ class _CartPageState extends ConsumerState<CartPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: GestureDetector(
-                            onTap: () => setState(() => _selectedDeliveryType = 'Pickup'),
+                            onTap: () => setState(
+                              () => _selectedDeliveryType = 'Pickup',
+                            ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               decoration: BoxDecoration(
@@ -348,7 +384,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                                   ),
                                   if (_selectedDeliveryType == 'Pickup') ...[
                                     const SizedBox(width: 6),
-                                    const Icon(Icons.check_rounded, size: 16, color: Colors.white),
+                                    const Icon(
+                                      Icons.check_rounded,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
                                   ],
                                 ],
                               ),
@@ -475,11 +515,17 @@ class _CartPageState extends ConsumerState<CartPage> {
                       const SizedBox(height: 2),
                       Text(
                         'MRP: $mrp',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
                       Text(
                         qtyText,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
                       const SizedBox(height: 8),
 
@@ -488,7 +534,10 @@ class _CartPageState extends ConsumerState<CartPage> {
                         onPressed: onAddMore,
                         style: OutlinedButton.styleFrom(
                           minimumSize: Size.zero,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           foregroundColor: const Color(0xFF1E293B),
                           side: const BorderSide(color: Color(0xFFCBD5E1)),

@@ -124,9 +124,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 const SizedBox(height: 8),
                 Text(
                   'We are working hard to bring you this feature.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[600],
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
                 ),
               ],
             ),

@@ -348,9 +348,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
             ],
           ),
           const SizedBox(height: 10),
-          SearchSuggestionBar(
-            onSearchSubmitted: (query) => onSearchTap(),
-          ),
+          SearchSuggestionBar(onSearchSubmitted: (query) => onSearchTap()),
         ],
       ),
     );

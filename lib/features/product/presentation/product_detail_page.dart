@@ -56,7 +56,9 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     final cart = ref.watch(cartProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F4F7), // slight grey background matching the image
+      backgroundColor: const Color(
+        0xFFF2F4F7,
+      ), // slight grey background matching the image
       appBar: MediboyHeader(
         activeLocationText: address == null
             ? 'Chasara, Fatullah'
@@ -97,19 +99,25 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                         fit: BoxFit.contain,
                       ),
                     ),
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            child: Row(
-                              children: [
-                                _buildIconBadge(Icons.medication_liquid, const Color(0xFFF26849)),
-                                const SizedBox(width: 6),
-                                _buildIconBadge(Icons.ac_unit, const Color(0xFF49A5F2)),
-                              ],
-                            ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      child: Row(
+                        children: [
+                          _buildIconBadge(
+                            Icons.medication_liquid,
+                            const Color(0xFFF26849),
+                          ),
+                          const SizedBox(width: 6),
+                          _buildIconBadge(
+                            Icons.ac_unit,
+                            const Color(0xFF49A5F2),
                           ),
                         ],
                       ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
 
@@ -128,17 +136,31 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(product.name, style: AppTypography.h3.copyWith(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                        Text(
+                          product.name,
+                          style: AppTypography.h3.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         Padding(
                           padding: const EdgeInsets.only(bottom: 2.0),
-                          child: Text(product.strength, style: AppTypography.bodySmall.copyWith(color: AppColors.primary)),
+                          child: Text(
+                            product.strength,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFE9F2FF),
                         borderRadius: BorderRadius.circular(4),
@@ -146,29 +168,54 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       ),
                       child: Text(
                         '${product.packSize} in a strip',
-                        style: const TextStyle(fontSize: 10, color: Color(0xFF2B7CE5), fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Color(0xFF2B7CE5),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
 
                     // Details List
-                    _buildDetailRow(Icons.business, product.manufacturer, const Color(0xFF16B768)),
-                    _buildDetailRow(Icons.science, 'Generic: ${product.genericName}', const Color(0xFFF26849)),
-                    _buildDetailRow(Icons.medication, 'Type : ${product.form}', const Color(0xFF854DFF)),
-                    
+                    _buildDetailRow(
+                      Icons.business,
+                      product.manufacturer,
+                      const Color(0xFF16B768),
+                    ),
+                    _buildDetailRow(
+                      Icons.science,
+                      'Generic: ${product.genericName}',
+                      const Color(0xFFF26849),
+                    ),
+                    _buildDetailRow(
+                      Icons.medication,
+                      'Type : ${product.form}',
+                      const Color(0xFF854DFF),
+                    ),
+
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        const Icon(Icons.sell, size: 16, color: Color(0xFF2B7CE5)),
+                        const Icon(
+                          Icons.sell,
+                          size: 16,
+                          color: Color(0xFF2B7CE5),
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           CurrencyFormatter.format(product.price),
-                          style: AppTypography.h4.copyWith(color: AppColors.primary, fontWeight: FontWeight.bold),
+                          style: AppTypography.h4.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           'MRP',
-                          style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -185,8 +232,17 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(product.packSize, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                          const Icon(Icons.keyboard_arrow_down, color: AppColors.textSecondary),
+                          Text(
+                            product.packSize,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const Icon(
+                            Icons.keyboard_arrow_down,
+                            color: AppColors.textSecondary,
+                          ),
                         ],
                       ),
                     ),
@@ -231,8 +287,9 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   color: AppColors.statusPendingBg.withValues(alpha: 0.5),
                   borderRadius: AppRadius.borderLg,
                   border: Border.all(
-                    color: AppColors.statusPendingForeground
-                        .withValues(alpha: 0.3),
+                    color: AppColors.statusPendingForeground.withValues(
+                      alpha: 0.3,
+                    ),
                   ),
                 ),
                 child: Column(
@@ -293,13 +350,12 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                 data: (products) => GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        childAspectRatio: 0.70,
-                        crossAxisSpacing: AppSpacing.spaceMd,
-                        mainAxisSpacing: AppSpacing.spaceMd,
-                      ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 0.70,
+                    crossAxisSpacing: AppSpacing.spaceMd,
+                    mainAxisSpacing: AppSpacing.spaceMd,
+                  ),
                   itemCount: products.length,
                   itemBuilder: (context, index) {
                     final item = products[index];

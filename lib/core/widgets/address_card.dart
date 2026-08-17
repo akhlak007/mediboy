@@ -193,8 +193,7 @@ class AddressCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (address.extraInfo != null &&
-                address.extraInfo!.isNotEmpty) ...[
+            if (address.extraInfo != null && address.extraInfo!.isNotEmpty) ...[
               const SizedBox(height: 4),
               RichText(
                 text: TextSpan(

@@ -143,10 +143,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                       ref.read(orderFilterStatusProvider.notifier).state =
                           value,
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: null,
-                      child: Text('All Status'),
-                    ),
+                    const PopupMenuItem(value: null, child: Text('All Status')),
                     ...OrderStatus.values.map(
                       (s) => PopupMenuItem(value: s, child: Text(s.label)),
                     ),
@@ -196,9 +193,9 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                     ),
                     child: TextField(
                       controller: _searchController,
-                      onChanged: (val) => ref
-                          .read(orderSearchQueryProvider.notifier)
-                          .state = val,
+                      onChanged: (val) =>
+                          ref.read(orderSearchQueryProvider.notifier).state =
+                              val,
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF0F172A),
@@ -289,9 +286,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: const Color(0xFFE2E8F0),
-                            ),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: Row(
                             children: const [

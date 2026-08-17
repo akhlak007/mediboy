@@ -32,11 +32,13 @@ class AppImage extends StatelessWidget {
     final url = imageUrl?.trim() ?? '';
     final dpr = MediaQuery.of(context).devicePixelRatio;
 
-    final targetMemCacheWidth = memCacheWidth ??
+    final targetMemCacheWidth =
+        memCacheWidth ??
         ((width != null && width! > 0 && !width!.isInfinite)
             ? (width! * dpr).round()
             : null);
-    final targetMemCacheHeight = memCacheHeight ??
+    final targetMemCacheHeight =
+        memCacheHeight ??
         ((height != null && height! > 0 && !height!.isInfinite)
             ? (height! * dpr).round()
             : null);
@@ -55,7 +57,9 @@ class AppImage extends StatelessWidget {
         },
         errorBuilder: (context, error, stackTrace) {
           return _buildAssetOrIconFallback(
-              targetMemCacheWidth, targetMemCacheHeight);
+            targetMemCacheWidth,
+            targetMemCacheHeight,
+          );
         },
       );
     } else if (url.startsWith('assets/')) {
@@ -68,19 +72,20 @@ class AppImage extends StatelessWidget {
         cacheHeight: targetMemCacheHeight,
         errorBuilder: (context, error, stackTrace) {
           return _buildAssetOrIconFallback(
-              targetMemCacheWidth, targetMemCacheHeight);
+            targetMemCacheWidth,
+            targetMemCacheHeight,
+          );
         },
       );
     } else {
       imageWidget = _buildAssetOrIconFallback(
-          targetMemCacheWidth, targetMemCacheHeight);
+        targetMemCacheWidth,
+        targetMemCacheHeight,
+      );
     }
 
     if (borderRadius != null) {
-      return ClipRRect(
-        borderRadius: borderRadius!,
-        child: imageWidget,
-      );
+      return ClipRRect(borderRadius: borderRadius!, child: imageWidget);
     }
 
     return imageWidget;
@@ -96,7 +101,9 @@ class AppImage extends StatelessWidget {
           width: 18,
           height: 18,
           child: CircularProgressIndicator(
-              strokeWidth: 2, color: Color(0xFF333082)),
+            strokeWidth: 2,
+            color: Color(0xFF333082),
+          ),
         ),
       ),
     );

@@ -34,12 +34,18 @@ class MediboyBottomNav extends StatelessWidget {
         'badge': showAuthenticatedBadges ? orderBadge : 0,
       },
       {'label': 'Offers', 'icon': Icons.local_offer_outlined, 'badge': 0},
-      {'label': 'Profile', 'icon': Icons.person_outline_rounded, 'badge': 0},
+      {
+        'label': showAuthenticatedBadges ? 'Profile' : 'Sign In',
+        'icon': showAuthenticatedBadges
+            ? Icons.person_rounded
+            : Icons.person_outline_rounded,
+        'badge': 0,
+      },
     ];
 
     return Container(
       decoration: const BoxDecoration(
-        color: AppColors.primary,
+        color: AppColors.surface,
         boxShadow: AppElevation.elevationMedium,
         border: Border(top: BorderSide(color: AppColors.border, width: 1)),
       ),
@@ -66,7 +72,9 @@ class MediboyBottomNav extends StatelessWidget {
                     Icon(
                       item['icon'] as IconData,
                       size: 24,
-                      color: isSelected ? Colors.white : Colors.white70,
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.textMuted,
                     ),
                     if (badgeCount > 0)
                       Positioned(
@@ -96,13 +104,25 @@ class MediboyBottomNav extends StatelessWidget {
                           ),
                         ),
                       ),
+                    if (!showAuthenticatedBadges && index == 4)
+                      const Positioned(
+                        top: -2,
+                        right: -5,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: AppColors.guestIndicator,
+                            shape: BoxShape.circle,
+                          ),
+                          child: SizedBox(width: 8, height: 8),
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   item['label'] as String,
                   style: AppTypography.caption.copyWith(
-                    color: isSelected ? Colors.white : Colors.white70,
+                    color: isSelected ? AppColors.primary : AppColors.textMuted,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   ),
                 ),

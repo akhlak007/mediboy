@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/route_names.dart';
 import '../../providers/repository_providers.dart';
 import '../../theme/app_typography.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/currency_formatter.dart';
 import '../../../features/product/domain/models/product_model.dart';
 
@@ -22,7 +23,8 @@ class SearchSuggestionBar extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<SearchSuggestionBar> createState() => _SearchSuggestionBarState();
+  ConsumerState<SearchSuggestionBar> createState() =>
+      _SearchSuggestionBarState();
 }
 
 class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
@@ -160,9 +162,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
     if (_isLoading) {
       return const Padding(
         padding: EdgeInsets.all(20),
-        child: Center(
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       );
     }
 
@@ -296,12 +296,12 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
         ),
         child: Row(
           children: [
-            // Left Navy Search Icon Button
+            // White search surface with a navy brand icon.
             Container(
               width: 44,
               height: 44,
               decoration: const BoxDecoration(
-                color: Color(0xFF333082),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(6),
                   bottomLeft: Radius.circular(6),
@@ -309,7 +309,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
               ),
               child: const Icon(
                 Icons.search_rounded,
-                color: Colors.white,
+                color: AppColors.primary,
                 size: 20,
               ),
             ),
@@ -327,10 +327,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
                 ),
                 decoration: const InputDecoration(
                   hintText: 'search medicine, healthcare, personal care',
-                  hintStyle: TextStyle(
-                    color: Color(0xFF94A3B8),
-                    fontSize: 14,
-                  ),
+                  hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -364,10 +361,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
                   color: Color(0xFF94A3B8),
                 ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 32,
-                  minHeight: 32,
-                ),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               ),
             const SizedBox(width: 6),
           ],

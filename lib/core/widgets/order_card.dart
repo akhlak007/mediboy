@@ -50,10 +50,7 @@ class OrderCard extends StatelessWidget {
                 children: [
                   const Text(
                     'Order ID',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF64748B),
-                    ),
+                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -181,7 +178,11 @@ class OrderCard extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: const [
-                        Icon(Icons.remove_red_eye_outlined, size: 15, color: Color(0xFF2563EB)),
+                        Icon(
+                          Icons.remove_red_eye_outlined,
+                          size: 15,
+                          color: Color(0xFF2563EB),
+                        ),
                         SizedBox(width: 4),
                         Flexible(
                           child: FittedBox(
@@ -216,7 +217,11 @@ class OrderCard extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: const [
-                          Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFEF4444)),
+                          Icon(
+                            Icons.delete_outline_rounded,
+                            size: 15,
+                            color: Color(0xFFEF4444),
+                          ),
                           SizedBox(width: 4),
                           Flexible(
                             child: FittedBox(
@@ -250,7 +255,11 @@ class OrderCard extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: const [
-                          Icon(Icons.autorenew_rounded, size: 15, color: Color(0xFF2563EB)),
+                          Icon(
+                            Icons.autorenew_rounded,
+                            size: 15,
+                            color: Color(0xFF2563EB),
+                          ),
                           SizedBox(width: 4),
                           Flexible(
                             child: FittedBox(
@@ -330,10 +339,7 @@ class OrderCard extends StatelessWidget {
           Container(
             width: 7,
             height: 7,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           Text(

@@ -67,4 +67,5 @@ class AppColors {
   static const Color textMuted = Color(0xFF94A3B8);
   static const Color border = Color(0xFFE2E8F0);
   static const Color borderFocus = Color(0xFF001B50);
+  static const Color guestIndicator = Color(0xFFE11D48);
 }

@@ -23,7 +23,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String _selectedDeliveryType = 'Express';
   bool _useWallet = true;
   double _walletAmount = 50.0;
-  final TextEditingController _walletController = TextEditingController(text: '50.00');
+  final TextEditingController _walletController = TextEditingController(
+    text: '50.00',
+  );
 
   @override
   void dispose() {
@@ -86,7 +88,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     qty: 30,
                     totalPrice: '750.00 Tk',
                     isRx: false,
-                    imageUrl: 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=500&auto=format&fit=crop&q=80',
+                    imageUrl:
+                        'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=500&auto=format&fit=crop&q=80',
                   ),
                   const SizedBox(height: 12),
                   _buildCartItemTile(
@@ -95,7 +98,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     qty: 40,
                     totalPrice: '400.00 Tk',
                     isRx: true,
-                    imageUrl: 'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=500&auto=format&fit=crop&q=80',
+                    imageUrl:
+                        'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=500&auto=format&fit=crop&q=80',
                   ),
                   const SizedBox(height: 12),
                   _buildCartItemTile(
@@ -104,7 +108,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     qty: 80,
                     totalPrice: '880.00 Tk',
                     isRx: true,
-                    imageUrl: 'https://images.unsplash.com/photo-1577401239170-897942555fb3?w=500&auto=format&fit=crop&q=80',
+                    imageUrl:
+                        'https://images.unsplash.com/photo-1577401239170-897942555fb3?w=500&auto=format&fit=crop&q=80',
                   ),
                   const Divider(height: 24, color: Color(0xFFF1F5F9)),
                   Row(
@@ -177,7 +182,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   OutlinedButton.icon(
                     onPressed: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Upload prescription sheet opened')),
+                        const SnackBar(
+                          content: Text('Upload prescription sheet opened'),
+                        ),
                       );
                     },
                     icon: const Icon(Icons.upload_outlined, size: 18),
@@ -201,7 +208,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     onPressed: () {
                       context.pushNamed(RouteNames.prescriptions);
                     },
-                    icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
+                    icon: const Icon(
+                      Icons.assignment_turned_in_outlined,
+                      size: 18,
+                    ),
                     label: const Text('Select Existing'),
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 42),
@@ -252,14 +262,21 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           top: 8,
                           left: 8,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xE6FFFFFF),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: const [
-                                Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 14,
+                                  color: Color(0xFFF59E0B),
+                                ),
                                 SizedBox(width: 4),
                                 Text(
                                   '2.5',
@@ -277,7 +294,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           top: 8,
                           right: 8,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFDCFCE7),
                               borderRadius: BorderRadius.circular(12),
@@ -311,12 +331,19 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     const SizedBox(height: 2),
                     Row(
                       children: const [
-                        Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF94A3B8)),
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: Color(0xFF94A3B8),
+                        ),
                         SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             'ddddddddhhhhhhdd',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF94A3B8),
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -337,12 +364,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         ),
                         ElevatedButton.icon(
                           onPressed: () {},
-                          icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
+                          icon: const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 16,
+                          ),
                           label: const Text('Selected'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF333082),
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             shape: RoundedRectangleBorder(
@@ -368,7 +401,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 children: [
                   // Standard option
                   GestureDetector(
-                    onTap: () => setState(() => _selectedDeliveryType = 'Standard'),
+                    onTap: () =>
+                        setState(() => _selectedDeliveryType = 'Standard'),
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -431,7 +465,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           ),
                           if (_selectedDeliveryType == 'Standard') ...[
                             const SizedBox(width: 8),
-                            const Icon(Icons.check_rounded, color: Colors.white, size: 18),
+                            const Icon(
+                              Icons.check_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                           ],
                         ],
                       ),
@@ -441,7 +479,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
                   // Express option
                   GestureDetector(
-                    onTap: () => setState(() => _selectedDeliveryType = 'Express'),
+                    onTap: () =>
+                        setState(() => _selectedDeliveryType = 'Express'),
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -504,7 +543,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           ),
                           if (_selectedDeliveryType == 'Express') ...[
                             const SizedBox(width: 8),
-                            const Icon(Icons.check_rounded, color: Colors.white, size: 18),
+                            const Icon(
+                              Icons.check_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                           ],
                         ],
                       ),
@@ -524,9 +567,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               child: Column(
                 children: [
                   GestureDetector(
-                    onTap: () => setState(() => _selectedPaymentMethod = PaymentMethod.cashOnDelivery),
+                    onTap: () => setState(
+                      () =>
+                          _selectedPaymentMethod = PaymentMethod.cashOnDelivery,
+                    ),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(8),
@@ -537,10 +586,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           Radio<PaymentMethod>(
                             value: PaymentMethod.cashOnDelivery,
                             groupValue: _selectedPaymentMethod,
-                            onChanged: (val) => setState(() => _selectedPaymentMethod = val!),
+                            onChanged: (val) =>
+                                setState(() => _selectedPaymentMethod = val!),
                             activeColor: const Color(0xFF333082),
                           ),
-                          const Icon(Icons.money_rounded, color: Color(0xFF16A34A), size: 18),
+                          const Icon(
+                            Icons.money_rounded,
+                            color: Color(0xFF16A34A),
+                            size: 18,
+                          ),
                           const SizedBox(width: 8),
                           const Text(
                             'Cash On Delivery (COD)',
@@ -556,9 +610,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                   const SizedBox(height: 8),
                   GestureDetector(
-                    onTap: () => setState(() => _selectedPaymentMethod = PaymentMethod.prepaid),
+                    onTap: () => setState(
+                      () => _selectedPaymentMethod = PaymentMethod.prepaid,
+                    ),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(8),
@@ -569,10 +628,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           Radio<PaymentMethod>(
                             value: PaymentMethod.prepaid,
                             groupValue: _selectedPaymentMethod,
-                            onChanged: (val) => setState(() => _selectedPaymentMethod = val!),
+                            onChanged: (val) =>
+                                setState(() => _selectedPaymentMethod = val!),
                             activeColor: const Color(0xFF333082),
                           ),
-                          const Icon(Icons.credit_card_rounded, color: Color(0xFF0284C7), size: 18),
+                          const Icon(
+                            Icons.credit_card_rounded,
+                            color: Color(0xFF0284C7),
+                            size: 18,
+                          ),
                           const SizedBox(width: 8),
                           const Text(
                             'Online Payment',
@@ -600,7 +664,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSummaryRow('Items Total:', '${itemsSubtotal.toStringAsFixed(2)} Tk'),
+                  _buildSummaryRow(
+                    'Items Total:',
+                    '${itemsSubtotal.toStringAsFixed(2)} Tk',
+                  ),
                   const SizedBox(height: 6),
                   _buildSummaryRow(
                     'Delivery Charge (${_selectedDeliveryType.toLowerCase()}):',
@@ -629,7 +696,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           children: [
                             Row(
                               children: const [
-                                Icon(Icons.account_balance_wallet_outlined, color: Color(0xFFD97706), size: 18),
+                                Icon(
+                                  Icons.account_balance_wallet_outlined,
+                                  color: Color(0xFFD97706),
+                                  size: 18,
+                                ),
                                 SizedBox(width: 6),
                                 Text(
                                   'Use Wallet ',
@@ -650,7 +721,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             ),
                             Switch(
                               value: _useWallet,
-                              onChanged: (val) => setState(() => _useWallet = val),
+                              onChanged: (val) =>
+                                  setState(() => _useWallet = val),
                               activeColor: const Color(0xFFF59E0B),
                             ),
                           ],
@@ -661,12 +733,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             children: [
                               const Text(
                                 'Enter wallet amount ',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF92400E)),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF92400E),
+                                ),
                               ),
                               const Spacer(),
                               const Text(
                                 'Min: 50.00 Tk | Max: 100.00 Tk',
-                                style: TextStyle(fontSize: 10, color: Color(0xFFB45309)),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Color(0xFFB45309),
+                                ),
                               ),
                             ],
                           ),
@@ -675,14 +753,22 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             height: 38,
                             child: TextField(
                               controller: _walletController,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                              ),
                               decoration: InputDecoration(
                                 filled: true,
                                 fillColor: Colors.white,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(6),
-                                  borderSide: const BorderSide(color: Color(0xFFFDE68A)),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFFDE68A),
+                                  ),
                                 ),
                               ),
                               onChanged: (val) {
@@ -746,7 +832,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       final newOrder = await repo.createOrder(
                         items: cartState.items,
                         paymentMethod: _selectedPaymentMethod,
-                        deliveryAddress: activeAddressAsync.value?.fullAddressText ?? 'BB. Road',
+                        deliveryAddress:
+                            activeAddressAsync.value?.fullAddressText ??
+                            'BB. Road',
                       );
 
                       ref.read(cartProvider.notifier).clearCart();
@@ -757,7 +845,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             content: Text(
                               'Order ${newOrder.orderNumber} placed successfully!',
                             ),
-                            backgroundColor: AppColors.statusDeliveredForeground,
+                            backgroundColor:
+                                AppColors.statusDeliveredForeground,
                           ),
                         );
                         context.goNamed(
@@ -787,10 +876,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   const Center(
                     child: Text(
                       'By placing this order, you agree to our terms and conditions.',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFF94A3B8),
-                      ),
+                      style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -920,7 +1006,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                     if (isRx)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFEE2E2),
                           borderRadius: BorderRadius.circular(4),
@@ -939,11 +1028,17 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 const SizedBox(height: 2),
                 Text(
                   'MRP: $mrp',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
                 Text(
                   'Qty: $qty',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
