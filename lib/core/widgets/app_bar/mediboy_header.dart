@@ -183,6 +183,9 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF333082),
                     side: const BorderSide(color: Color(0xFF333082)),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.borderSm,
+                    ),
                   ),
                 ),
 
@@ -343,6 +346,9 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                       vertical: 8,
                     ),
                     visualDensity: VisualDensity.compact,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.borderSm,
+                    ),
                   ),
                 ),
             ],

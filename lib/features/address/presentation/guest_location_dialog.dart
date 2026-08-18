@@ -70,81 +70,93 @@ class _GuestLocationDialogState extends ConsumerState<GuestLocationDialog> {
     final state = ref.watch(addressCascadeProvider);
     final notifier = ref.read(addressCascadeProvider.notifier);
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: AppRadius.borderModal,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 560,
-            maxHeight: MediaQuery.sizeOf(context).height * .9,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.spaceXl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Where should we deliver?', style: AppTypography.h2),
-                const SizedBox(height: AppSpacing.spaceXs),
-                Text(
-                  'Choose your location to see nearby pharmacies and delivery times.',
-                  style: AppTypography.bodySmall,
+    return PopScope(
+      canPop: false,
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Material(
+            color: AppColors.surface,
+            borderRadius: AppRadius.borderModal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 560,
+                maxHeight: MediaQuery.sizeOf(context).height * .9,
+              ),
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.all(AppSpacing.spaceXl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Where should we deliver?', style: AppTypography.h2),
+                    const SizedBox(height: AppSpacing.spaceXs),
+                    Text(
+                      'Choose your location to see nearby pharmacies and delivery times.',
+                      style: AppTypography.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceXl),
+                    AppDropdown(
+                      label: 'Division',
+                      hintText: 'Select Division',
+                      value: state.selectedDivision,
+                      items: state.divisions,
+                      onChanged: notifier.selectDivision,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceMd),
+                    AppDropdown(
+                      label: 'District',
+                      hintText: 'Select District',
+                      disabledHint: 'Select Division first',
+                      enabled: state.selectedDivision != null,
+                      value: state.selectedDistrict,
+                      items: state.districts,
+                      onChanged: notifier.selectDistrict,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceMd),
+                    AppDropdown(
+                      label: 'Thana',
+                      hintText: 'Select Thana',
+                      disabledHint: 'Select District first',
+                      enabled: state.selectedDistrict != null,
+                      value: state.selectedThana,
+                      items: state.thanas,
+                      onChanged: notifier.selectThana,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceMd),
+                    AppDropdown(
+                      label: 'Area',
+                      hintText: 'Select Area',
+                      disabledHint: 'Select Thana first',
+                      enabled: state.selectedThana != null,
+                      value: state.selectedArea,
+                      items: state.areas,
+                      onChanged: notifier.selectArea,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceMd),
+                    AppTextField(
+                      label: 'Pickup Point / Drop Point',
+                      hintText: 'e.g. House 12, Link Road',
+                      controller: _pickupController,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceXl),
+                    AppButton(
+                      label: 'Save & Continue',
+                      isLoading: _saving,
+                      onPressed: _isComplete(state) && !_saving
+                          ? () => _save(context, state)
+                          : null,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.spaceXl),
-                AppDropdown(
-                  label: 'Division',
-                  hintText: 'Select Division',
-                  value: state.selectedDivision,
-                  items: state.divisions,
-                  onChanged: notifier.selectDivision,
-                ),
-                const SizedBox(height: AppSpacing.spaceMd),
-                AppDropdown(
-                  label: 'District',
-                  hintText: 'Select District',
-                  disabledHint: 'Select Division first',
-                  enabled: state.selectedDivision != null,
-                  value: state.selectedDistrict,
-                  items: state.districts,
-                  onChanged: notifier.selectDistrict,
-                ),
-                const SizedBox(height: AppSpacing.spaceMd),
-                AppDropdown(
-                  label: 'Thana',
-                  hintText: 'Select Thana',
-                  disabledHint: 'Select District first',
-                  enabled: state.selectedDistrict != null,
-                  value: state.selectedThana,
-                  items: state.thanas,
-                  onChanged: notifier.selectThana,
-                ),
-                const SizedBox(height: AppSpacing.spaceMd),
-                AppDropdown(
-                  label: 'Area',
-                  hintText: 'Select Area',
-                  disabledHint: 'Select Thana first',
-                  enabled: state.selectedThana != null,
-                  value: state.selectedArea,
-                  items: state.areas,
-                  onChanged: notifier.selectArea,
-                ),
-                const SizedBox(height: AppSpacing.spaceMd),
-                AppTextField(
-                  label: 'Pickup Point / Drop Point',
-                  hintText: 'e.g. House 12, Link Road',
-                  controller: _pickupController,
-                ),
-                const SizedBox(height: AppSpacing.spaceXl),
-                AppButton(
-                  label: 'Save & Continue',
-                  isLoading: _saving,
-                  onPressed: _isComplete(state) && !_saving
-                      ? () => _save(context, state)
-                      : null,
-                ),
-              ],
+              ),
             ),
           ),
         ),

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 import '../../../app/router/route_names.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/app_bar/mediboy_header.dart';
@@ -471,25 +473,8 @@ class _PharmacyCardTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _ActionPill(
-                          icon: Icons.access_time,
-                          label: pharmacy.eta,
-                          iconColor: const Color(0xFF169BFF),
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      const Expanded(
-                        child: _ActionPill(
-                          icon: Icons.location_on,
-                          label: 'Location',
-                          iconColor: Color(0xFF22B35C),
-                          showMapAccent: true,
-                        ),
-                      ),
-                    ],
+                  _ViewInMapRow(
+                    address: '${pharmacy.name}, ${pharmacy.address}',
                   ),
                 ],
               ),
@@ -501,57 +486,47 @@ class _PharmacyCardTile extends StatelessWidget {
   }
 }
 
-class _ActionPill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color iconColor;
-  final bool showMapAccent;
+class _ViewInMapRow extends StatelessWidget {
+  const _ViewInMapRow({required this.address});
 
-  const _ActionPill({
-    required this.icon,
-    required this.label,
-    required this.iconColor,
-    this.showMapAccent = false,
-  });
+  final String address;
+
+  Future<void> _openMap(BuildContext context) async {
+    final mapUri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': address,
+    });
+    final opened = await launchUrl(
+      mapUri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Google Maps.')),
+      );
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 22,
-    padding: const EdgeInsets.symmetric(horizontal: 2),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: const Color(0xFFBCC8EA), width: 1.0),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x10001B50),
-          blurRadius: 3,
-          offset: Offset(0, 1),
-        ),
-      ],
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 9, color: iconColor),
-        if (showMapAccent)
-          const Padding(
-            padding: EdgeInsets.only(left: 1),
-            child: Icon(Icons.circle, size: 3, color: Color(0xFFFFC107)),
-          ),
-        const SizedBox(width: 2),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => _openMap(context),
+    borderRadius: AppRadius.borderSm,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceXs),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.map_outlined, size: 16, color: AppColors.primary),
+          const SizedBox(width: AppSpacing.spaceXs),
+          Text(
+            'View in Map',
+            style: AppTypography.caption.copyWith(
               color: AppColors.primary,
-              fontSize: 7,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.bold,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
