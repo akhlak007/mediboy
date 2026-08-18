@@ -1,0 +1,2 @@
+-dontwarn com.pichillilorenzo.flutter_inappwebview.**
+-keep class com.pichillilorenzo.flutter_inappwebview.** { *; }
