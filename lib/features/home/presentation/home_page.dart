@@ -332,7 +332,7 @@ class _PharmacyCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 190,
+      height: 200,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: pharmacies.length,
@@ -473,9 +473,7 @@ class _PharmacyCardTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  _ViewInMapRow(
-                    address: '${pharmacy.name}, ${pharmacy.address}',
-                  ),
+                  const _ViewInMapRow(),
                 ],
               ),
             ),
@@ -487,14 +485,14 @@ class _PharmacyCardTile extends StatelessWidget {
 }
 
 class _ViewInMapRow extends StatelessWidget {
-  const _ViewInMapRow({required this.address});
+  const _ViewInMapRow();
 
-  final String address;
+  static const _dummyMapQuery = '23.8103,90.4125';
 
   Future<void> _openMap(BuildContext context) async {
     final mapUri = Uri.https('www.google.com', '/maps/search/', {
       'api': '1',
-      'query': address,
+      'query': _dummyMapQuery,
     });
     final opened = await launchUrl(
       mapUri,

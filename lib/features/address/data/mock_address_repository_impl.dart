@@ -1,10 +1,124 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../domain/models/address_model.dart';
 import '../domain/repositories/address_repository.dart';
 
 class MockAddressRepositoryImpl implements AddressRepository {
-  // A fresh app session intentionally starts without an address. The startup
-  // gate will not expose Home until the customer creates one.
+  static const _addressesKey = 'saved_addresses';
+  static const _divisionKey = 'guest_division';
+  static const _districtKey = 'guest_district';
+  static const _thanaKey = 'guest_thana';
+  static const _areaKey = 'guest_area';
+  static const _pickupPointKey = 'guest_pickup_point';
+
   final List<AddressModel> _addresses = [];
+  bool _loaded = false;
+
+  Future<void> _ensureLoaded() async {
+    if (_loaded) return;
+    final preferences = await SharedPreferences.getInstance();
+    final storedAddresses = preferences.getString(_addressesKey);
+
+    if (storedAddresses != null) {
+      final decoded = jsonDecode(storedAddresses) as List<dynamic>;
+      _addresses
+        ..clear()
+        ..addAll(
+          decoded.map((item) => _addressFromJson(item as Map<String, dynamic>)),
+        );
+    } else {
+      final division = preferences.getString(_divisionKey);
+      final district = preferences.getString(_districtKey);
+      final thana = preferences.getString(_thanaKey);
+      final area = preferences.getString(_areaKey);
+      final pickupPoint = preferences.getString(_pickupPointKey);
+      if ([
+        division,
+        district,
+        thana,
+        area,
+        pickupPoint,
+      ].every((value) => value != null && value.trim().isNotEmpty)) {
+        _addresses.add(
+          AddressModel(
+            id: 'guest_saved',
+            fullName: '',
+            contactNumber: '',
+            division: division!,
+            district: district!,
+            thana: thana!,
+            area: area!,
+            pickupPoint: pickupPoint!,
+            isActive: true,
+          ),
+        );
+      }
+    }
+    _loaded = true;
+  }
+
+  Future<void> _persist() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(
+      _addressesKey,
+      jsonEncode(_addresses.map(_addressToJson).toList()),
+    );
+
+    final activeAddress = _activeAddress;
+    if (activeAddress == null) {
+      await Future.wait([
+        preferences.remove(_divisionKey),
+        preferences.remove(_districtKey),
+        preferences.remove(_thanaKey),
+        preferences.remove(_areaKey),
+        preferences.remove(_pickupPointKey),
+      ]);
+      return;
+    }
+
+    await Future.wait([
+      preferences.setString(_divisionKey, activeAddress.division),
+      preferences.setString(_districtKey, activeAddress.district),
+      preferences.setString(_thanaKey, activeAddress.thana),
+      preferences.setString(_areaKey, activeAddress.area),
+      preferences.setString(_pickupPointKey, activeAddress.pickupPoint),
+    ]);
+  }
+
+  AddressModel? get _activeAddress {
+    for (final address in _addresses) {
+      if (address.isActive) return address;
+    }
+    return _addresses.isEmpty ? null : _addresses.first;
+  }
+
+  Map<String, dynamic> _addressToJson(AddressModel address) => {
+    'id': address.id,
+    'fullName': address.fullName,
+    'contactNumber': address.contactNumber,
+    'division': address.division,
+    'district': address.district,
+    'thana': address.thana,
+    'area': address.area,
+    'pickupPoint': address.pickupPoint,
+    'extraInfo': address.extraInfo,
+    'isActive': address.isActive,
+  };
+
+  AddressModel _addressFromJson(Map<String, dynamic> json) => AddressModel(
+    id: json['id'] as String,
+    fullName: json['fullName'] as String? ?? '',
+    contactNumber: json['contactNumber'] as String? ?? '',
+    division: json['division'] as String,
+    district: json['district'] as String,
+    thana: json['thana'] as String,
+    area: json['area'] as String,
+    pickupPoint: json['pickupPoint'] as String,
+    extraInfo: json['extraInfo'] as String?,
+    isActive: json['isActive'] as bool? ?? false,
+  );
 
   @override
   Future<List<LocationItem>> getDivisions() async {
@@ -68,22 +182,21 @@ class MockAddressRepositoryImpl implements AddressRepository {
 
   @override
   Future<List<AddressModel>> getSavedAddresses() async {
+    await _ensureLoaded();
     await Future.delayed(const Duration(milliseconds: 100));
     return List.from(_addresses);
   }
 
   @override
   Future<AddressModel?> getActiveAddress() async {
+    await _ensureLoaded();
     await Future.delayed(const Duration(milliseconds: 50));
-    try {
-      return _addresses.firstWhere((a) => a.isActive);
-    } catch (_) {
-      return _addresses.isNotEmpty ? _addresses.first : null;
-    }
+    return _activeAddress;
   }
 
   @override
   Future<void> saveAddress(AddressModel address) async {
+    await _ensureLoaded();
     await Future.delayed(const Duration(milliseconds: 200));
     final index = _addresses.indexWhere((a) => a.id == address.id);
     if (index >= 0) {
@@ -97,24 +210,33 @@ class MockAddressRepositoryImpl implements AddressRepository {
       }
       _addresses.add(address);
     }
+    if (_addresses.length > 3) {
+      final removableIndex = _addresses.indexWhere((item) => !item.isActive);
+      _addresses.removeAt(removableIndex >= 0 ? removableIndex : 0);
+    }
+    await _persist();
   }
 
   @override
   Future<void> setActiveAddress(String addressId) async {
+    await _ensureLoaded();
     await Future.delayed(const Duration(milliseconds: 100));
     for (var i = 0; i < _addresses.length; i++) {
       _addresses[i] = _addresses[i].copyWith(
         isActive: _addresses[i].id == addressId,
       );
     }
+    await _persist();
   }
 
   @override
   Future<void> deleteAddress(String addressId) async {
+    await _ensureLoaded();
     await Future.delayed(const Duration(milliseconds: 100));
     _addresses.removeWhere((a) => a.id == addressId);
     if (_addresses.isNotEmpty && !_addresses.any((a) => a.isActive)) {
       _addresses[0] = _addresses[0].copyWith(isActive: true);
     }
+    await _persist();
   }
 }
