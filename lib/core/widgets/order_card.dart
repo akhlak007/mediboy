@@ -136,14 +136,14 @@ class OrderCard extends StatelessWidget {
           const Divider(color: AppColors.surfaceSecondary, height: 1, thickness: 1),
           const SizedBox(height: AppSpacing.spaceSm),
 
-          // Row 3: 4 Columns (Payment Method, Payment Status, Prepaid, Grand Total)
+          // Row 3: 4 Columns (Pay-Method, Pay-Status, Prepaid, Grand Total)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 flex: 3,
                 child: _DetailColumn(
-                  label: 'Payment Method',
+                  label: 'Pay-Method',
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -179,7 +179,7 @@ class OrderCard extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: _DetailColumn(
-                  label: 'Payment Status',
+                  label: 'Pay-Status',
                   child: Text(
                     order.paymentStatus.label,
                     style: AppTypography.caption.copyWith(

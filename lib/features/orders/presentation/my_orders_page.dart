@@ -41,11 +41,32 @@ class MyOrdersPage extends ConsumerStatefulWidget {
 
 class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
+  int _currentPage = 1;
+  static const int _pageSize = 10;
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onPageChanged(int page) {
+    setState(() {
+      _currentPage = page;
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  void _resetPage() {
+    if (_currentPage != 1) {
+      setState(() {
+        _currentPage = 1;
+      });
+    }
   }
 
   Future<void> _refresh() async {
@@ -82,182 +103,222 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
             ),
             SafeArea(
               bottom: false,
-              child: RefreshIndicator(
-                onRefresh: _refresh,
-                child: CustomScrollView(
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.spaceLg,
-                          AppSpacing.spaceSm,
-                          AppSpacing.spaceLg,
-                          AppSpacing.spaceMd,
-                        ),
-                        child: _OrdersHeader(
-                          onBack: () => context.goNamed(RouteNames.home),
-                        ),
-                      ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.spaceLg,
+                      AppSpacing.spaceSm,
+                      AppSpacing.spaceLg,
+                      AppSpacing.spaceMd,
                     ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.spaceLg,
+                    child: _OrdersHeader(
+                      onBack: () => context.goNamed(RouteNames.home),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.spaceLg,
+                    ),
+                    child: Column(
+                      children: [
+                        allOrdersAsync.when(
+                          data: (allOrders) => _StatusSummary(
+                            orders: allOrders,
+                            selectedStatus: selectedStatus,
+                            onSelected: (status) {
+                              _resetPage();
+                              ref
+                                  .read(
+                                    orderFilterStatusProvider
+                                        .notifier,
+                                  )
+                                  .state =
+                              status;
+                            },
+                          ),
+                          loading: () => const StatusSummarySkeleton(),
+                          error: (_, __) => _StatusSummary(
+                            orders: const [],
+                            selectedStatus: selectedStatus,
+                            onSelected: (status) {
+                              _resetPage();
+                              ref
+                                  .read(
+                                    orderFilterStatusProvider
+                                        .notifier,
+                                  )
+                                  .state =
+                              status;
+                            },
+                          ),
                         ),
-                        child: Column(
+                        const SizedBox(height: AppSpacing.spaceMd),
+                        _OrderControls(
+                          controller: _searchController,
+                          selectedStatus: selectedStatus,
+                          onSearch: (value) {
+                            _resetPage();
+                            ref
+                                .read(
+                                  orderSearchQueryProvider
+                                      .notifier,
+                                )
+                                .state =
+                            value;
+                          },
+                          onStatusChanged: (status) {
+                            _resetPage();
+                            ref
+                                .read(
+                                  orderFilterStatusProvider
+                                      .notifier,
+                                )
+                                .state =
+                            status;
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.spaceMd),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ordersAsync.when(
+                      data: (orders) {
+                        if (orders.isEmpty) {
+                          return EmptyState(
+                            icon: Icons.receipt_long_outlined,
+                            title: 'No Orders Found',
+                            description:
+                                'No orders match your current search.',
+                            buttonLabel: 'Clear Filters',
+                            onAction: () {
+                              _searchController.clear();
+                              _resetPage();
+                              ref
+                                  .read(
+                                    orderSearchQueryProvider
+                                        .notifier,
+                                  )
+                                  .state =
+                              '';
+                              ref
+                                  .read(
+                                    orderFilterStatusProvider
+                                        .notifier,
+                                  )
+                                  .state =
+                              null;
+                            },
+                          );
+                        }
+
+                        final totalCount = orders.length;
+                        final totalPages =
+                            (totalCount / _pageSize).ceil().clamp(1, 99999);
+                        final safeCurrentPage =
+                            _currentPage.clamp(1, totalPages);
+                        final startIndex = (safeCurrentPage - 1) * _pageSize;
+                        final endIndex =
+                            (startIndex + _pageSize).clamp(0, totalCount);
+                        final pagedOrders =
+                            orders.sublist(startIndex, endIndex);
+
+                        return Column(
                           children: [
-                            allOrdersAsync.when(
-                              data: (allOrders) => _StatusSummary(
-                                orders: allOrders,
-                                selectedStatus: selectedStatus,
-                                onSelected: (status) =>
-                                    ref
-                                            .read(
-                                              orderFilterStatusProvider
-                                                  .notifier,
-                                            )
-                                            .state =
-                                        status,
-                              ),
-                              loading: () => const StatusSummarySkeleton(),
-                              error: (_, __) => _StatusSummary(
-                                orders: const [],
-                                selectedStatus: selectedStatus,
-                                onSelected: (status) =>
-                                    ref
-                                            .read(
-                                              orderFilterStatusProvider
-                                                  .notifier,
-                                            )
-                                            .state =
-                                        status,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.spaceMd),
-                            _OrderControls(
-                              controller: _searchController,
-                              selectedStatus: selectedStatus,
-                              onSearch: (value) =>
-                                  ref
-                                          .read(
-                                            orderSearchQueryProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      value,
-                              onStatusChanged: (status) =>
-                                  ref
-                                          .read(
-                                            orderFilterStatusProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      status,
-                            ),
-                            const SizedBox(height: AppSpacing.spaceMd),
-                          ],
-                        ),
-                      ),
-                    ),
-                    ordersAsync.when(
-                      data: (orders) => orders.isEmpty
-                          ? SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: EmptyState(
-                                icon: Icons.receipt_long_outlined,
-                                title: 'No Orders Found',
-                                description:
-                                    'No orders match your current search.',
-                                buttonLabel: 'Clear Filters',
-                                onAction: () {
-                                  _searchController.clear();
-                                  ref
-                                          .read(
-                                            orderSearchQueryProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      '';
-                                  ref
-                                          .read(
-                                            orderFilterStatusProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      null;
-                                },
-                              ),
-                            )
-                          : SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.spaceLg,
-                                0,
-                                AppSpacing.spaceLg,
-                                AppSpacing.spaceXl,
-                              ),
-                              sliver: SliverList.builder(
-                                itemCount: orders.length,
-                                itemBuilder: (context, index) {
-                                  final order = orders[index];
-                                  return Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.spaceLg,
-                                    ),
-                                    child: OrderCard(
-                                      order: order,
-                                      onViewDetails: () =>
-                                          context.pushNamed(
-                                            RouteNames.orderDetail,
-                                            pathParameters: {
-                                              'orderNumber':
-                                                  order.orderNumber,
-                                            },
-                                          ),
-                                      onCancelOrder: () async {
-                                        await ref
-                                            .read(orderRepositoryProvider)
-                                            .cancelOrder(order.orderNumber);
-                                        ref.invalidate(allOrdersProvider);
-                                        ref.invalidate(ordersListProvider);
-                                      },
-                                      onOrderAgain: () {
-                                        for (final item in order.items) {
-                                          ref
-                                              .read(cartProvider.notifier)
-                                              .addToCart(
-                                                item.product,
-                                                quantity: item.quantity,
+                            Expanded(
+                              child: RefreshIndicator(
+                                onRefresh: _refresh,
+                                child: ListView.builder(
+                                  controller: _scrollController,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.spaceLg,
+                                    0,
+                                    AppSpacing.spaceLg,
+                                    AppSpacing.spaceMd,
+                                  ),
+                                  itemCount: pagedOrders.length,
+                                  itemBuilder: (context, index) {
+                                    final order = pagedOrders[index];
+                                    return Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: AppSpacing.spaceLg,
+                                      ),
+                                      child: OrderCard(
+                                        order: order,
+                                        onViewDetails: () =>
+                                            context.pushNamed(
+                                              RouteNames.orderDetail,
+                                              pathParameters: {
+                                                'orderNumber':
+                                                    order.orderNumber,
+                                              },
+                                            ),
+                                        onCancelOrder: () async {
+                                          await ref
+                                              .read(
+                                                orderRepositoryProvider,
+                                              )
+                                              .cancelOrder(
+                                                order.orderNumber,
                                               );
-                                        }
-                                      },
-                                    ),
-                                  );
-                                },
+                                          ref.invalidate(
+                                            allOrdersProvider,
+                                          );
+                                          ref.invalidate(
+                                            ordersListProvider,
+                                          );
+                                        },
+                                        onOrderAgain: () {
+                                          for (final item in order.items) {
+                                            ref
+                                                .read(
+                                                  cartProvider.notifier,
+                                                )
+                                                .addToCart(
+                                                  item.product,
+                                                  quantity:
+                                                      item.quantity,
+                                                );
+                                          }
+                                        },
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                      loading: () => SliverPadding(
+                            _PaginationFooter(
+                              totalCount: totalCount,
+                              currentPage: safeCurrentPage,
+                              totalPages: totalPages,
+                              pageSize: _pageSize,
+                              onPageChanged: _onPageChanged,
+                            ),
+                          ],
+                        );
+                      },
+                      loading: () => ListView.builder(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.spaceLg,
                           0,
                           AppSpacing.spaceLg,
                           AppSpacing.spaceXl,
                         ),
-                        sliver: SliverList.builder(
-                          itemCount: 3,
-                          itemBuilder: (_, __) => const Padding(
-                            padding: EdgeInsets.only(
-                              bottom: AppSpacing.spaceLg,
-                            ),
-                            child: OrderCardSkeleton(),
+                        itemCount: 3,
+                        itemBuilder: (_, __) => const Padding(
+                          padding: EdgeInsets.only(
+                            bottom: AppSpacing.spaceLg,
                           ),
+                          child: OrderCardSkeleton(),
                         ),
                       ),
-                      error: (_, __) => const SliverFillRemaining(
-                        child: Center(child: Text('Error loading orders')),
+                      error: (_, __) => const Center(
+                        child: Text('Error loading orders'),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -600,3 +661,92 @@ Color _statusBackground(OrderStatus status) => switch (status) {
   OrderStatus.cancelled => AppColors.statusCancelledBg,
   _ => AppColors.surfaceSecondary,
 };
+
+class _PaginationFooter extends StatelessWidget {
+  final int totalCount;
+  final int currentPage;
+  final int totalPages;
+  final int pageSize;
+  final ValueChanged<int> onPageChanged;
+
+  const _PaginationFooter({
+    required this.totalCount,
+    required this.currentPage,
+    required this.totalPages,
+    required this.pageSize,
+    required this.onPageChanged,
+  });
+
+  Widget _buildArrowButton({
+    required IconData icon,
+    required VoidCallback? onTap,
+  }) {
+    final enabled = onTap != null;
+    return Material(
+      color: enabled ? const Color(0xFFE2E8F0) : const Color(0xFFF1F5F9),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: Icon(
+            icon,
+            size: 16,
+            color: enabled ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final start = totalCount == 0 ? 0 : (currentPage - 1) * pageSize + 1;
+    final end = (currentPage * pageSize).clamp(0, totalCount);
+
+    return Container(
+      color: AppColors.surfaceSecondary,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spaceLg,
+        vertical: 8,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Showing $start-$end of $totalCount orders',
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          _buildArrowButton(
+            icon: Icons.arrow_back_rounded,
+            onTap: currentPage > 1 ? () => onPageChanged(currentPage - 1) : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSm),
+            child: Text(
+              '$currentPage of $totalPages',
+              style: AppTypography.caption.copyWith(
+                color: AppColors.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          _buildArrowButton(
+            icon: Icons.arrow_forward_rounded,
+            onTap:
+                currentPage < totalPages ? () => onPageChanged(currentPage + 1) : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+

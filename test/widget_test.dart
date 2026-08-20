@@ -143,6 +143,8 @@ void main() {
     expect(find.text('Cancelled'), findsWidgets);
     expect(find.text('search by order number'), findsOneWidget);
     expect(find.text('All Status'), findsOneWidget);
+    expect(find.textContaining('Showing '), findsOneWidget);
+    expect(find.textContaining('1 of '), findsOneWidget);
   });
 
   testWidgets('OffersPage renders Feature Coming Soon UI and interactions', (

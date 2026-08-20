@@ -116,10 +116,35 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
     }
 
     final overlay = Overlay.of(context);
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final targetWidth = renderBox?.size.width ??
+        (widget.width != double.infinity
+            ? widget.width
+            : MediaQuery.sizeOf(context).width - 32);
+
     _overlayEntry = OverlayEntry(
       builder: (context) {
+        final currentRenderBox = this.context.findRenderObject() as RenderBox?;
+        final width = currentRenderBox?.size.width ?? targetWidth;
+
+        double maxHeight = 520.0;
+        if (currentRenderBox != null && currentRenderBox.hasSize) {
+          try {
+            final searchOffset = currentRenderBox.localToGlobal(Offset.zero);
+            final screenHeight = MediaQuery.sizeOf(context).height;
+            final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+            final calculatedHeight = screenHeight -
+                (searchOffset.dy + currentRenderBox.size.height + 8) -
+                keyboardHeight -
+                16;
+            if (calculatedHeight > 240) {
+              maxHeight = calculatedHeight;
+            }
+          } catch (_) {}
+        }
+
         return Positioned(
-          width: widget.width == double.infinity ? null : widget.width,
+          width: width,
           child: CompositedTransformFollower(
             link: _layerLink,
             showWhenUnlinked: false,
@@ -132,7 +157,8 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
                 borderRadius: BorderRadius.circular(14),
                 color: Colors.white,
                 child: Container(
-                  constraints: const BoxConstraints(maxHeight: 340),
+                  width: width,
+                  constraints: BoxConstraints(maxHeight: maxHeight),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
