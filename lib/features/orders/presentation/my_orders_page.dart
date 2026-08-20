@@ -707,10 +707,11 @@ class _PaginationFooter extends StatelessWidget {
     final end = (currentPage * pageSize).clamp(0, totalCount);
 
     return Container(
+      margin: const EdgeInsets.only(bottom: 10),
       color: AppColors.surfaceSecondary,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.spaceLg,
-        vertical: 8,
+        vertical: 6,
       ),
       child: Row(
         children: [
