@@ -74,10 +74,10 @@ class DeliveryAddressesSheet extends ConsumerWidget {
             );
           },
           loading: () => Column(
-            children: [
-              LoadingSkeleton.card(height: 120),
-              const SizedBox(height: AppSpacing.spaceMd),
-              LoadingSkeleton.card(height: 120),
+            children: const [
+              AddressCardSkeleton(),
+              SizedBox(height: AppSpacing.spaceMd),
+              AddressCardSkeleton(),
             ],
           ),
           error: (err, stack) => const Text('Error loading addresses'),

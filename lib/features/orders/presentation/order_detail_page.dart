@@ -297,7 +297,7 @@ class OrderDetailPage extends ConsumerWidget {
             ),
           );
         },
-        loading: () => LoadingSkeleton.card(height: 400),
+        loading: () => const OrderDetailSkeleton(),
         error: (_, __) =>
             const Center(child: Text('Error loading order details')),
       ),

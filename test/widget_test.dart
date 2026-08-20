@@ -12,6 +12,7 @@ import 'package:mediboy/features/orders/domain/models/order_model.dart';
 import 'package:mediboy/features/orders/presentation/my_orders_page.dart';
 import 'package:mediboy/features/pharmacy/domain/models/pharmacy_model.dart';
 import 'package:mediboy/features/product/domain/models/product_model.dart';
+import 'package:mediboy/core/widgets/loading_skeleton.dart';
 
 void main() {
   test('Design system color tokens consistency', () {
@@ -231,5 +232,35 @@ void main() {
       truncateAtWordBoundary('Chasara, Fatullah, Narayanganj, Dhaka', maxLength: 20),
       'Chasara, Fatullah...',
     );
+  });
+
+  testWidgets('Skeleton shimmer widgets render smoothly without error', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                StatusSummarySkeleton(),
+                OrderControlsSkeleton(),
+                OrderCardSkeleton(),
+                PharmacyCardsSkeleton(),
+                PopularProductsSkeleton(),
+                ProductGridCardSkeleton(),
+                AddressCardSkeleton(),
+                OrderDetailSkeleton(),
+                ProductDetailSkeleton(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(StatusSummarySkeleton), findsOneWidget);
+    expect(find.byType(OrderControlsSkeleton), findsOneWidget);
+    expect(find.byType(OrderCardSkeleton), findsOneWidget);
+    expect(find.byType(PharmacyCardsSkeleton), findsOneWidget);
+    expect(find.byType(PopularProductsSkeleton), findsOneWidget);
   });
 }

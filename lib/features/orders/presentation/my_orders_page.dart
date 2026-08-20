@@ -58,7 +58,8 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   Widget build(BuildContext context) {
     final selectedStatus = ref.watch(orderFilterStatusProvider);
     final ordersAsync = ref.watch(ordersListProvider);
-    final allOrders = ref.watch(allOrdersProvider).valueOrNull ?? const [];
+    final allOrdersAsync = ref.watch(allOrdersProvider);
+    final allOrders = allOrdersAsync.valueOrNull ?? const [];
     final cartItems = ref.watch(cartProvider).totalItemCount;
     final isAuthenticated =
         ref.watch(authStateProvider).status == AuthStatus.authenticated;
@@ -105,17 +106,32 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                         ),
                         child: Column(
                           children: [
-                            _StatusSummary(
-                              orders: allOrders,
-                              selectedStatus: selectedStatus,
-                              onSelected: (status) =>
-                                  ref
-                                          .read(
-                                            orderFilterStatusProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      status,
+                            allOrdersAsync.when(
+                              data: (allOrders) => _StatusSummary(
+                                orders: allOrders,
+                                selectedStatus: selectedStatus,
+                                onSelected: (status) =>
+                                    ref
+                                            .read(
+                                              orderFilterStatusProvider
+                                                  .notifier,
+                                            )
+                                            .state =
+                                        status,
+                              ),
+                              loading: () => const StatusSummarySkeleton(),
+                              error: (_, __) => _StatusSummary(
+                                orders: const [],
+                                selectedStatus: selectedStatus,
+                                onSelected: (status) =>
+                                    ref
+                                            .read(
+                                              orderFilterStatusProvider
+                                                  .notifier,
+                                            )
+                                            .state =
+                                        status,
+                              ),
                             ),
                             const SizedBox(height: AppSpacing.spaceMd),
                             _OrderControls(
@@ -220,14 +236,19 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                               ),
                             ),
                       loading: () => SliverPadding(
-                        padding: const EdgeInsets.all(AppSpacing.spaceLg),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.spaceLg,
+                          0,
+                          AppSpacing.spaceLg,
+                          AppSpacing.spaceXl,
+                        ),
                         sliver: SliverList.builder(
-                          itemCount: 2,
-                          itemBuilder: (_, __) => Padding(
-                            padding: const EdgeInsets.only(
+                          itemCount: 3,
+                          itemBuilder: (_, __) => const Padding(
+                            padding: EdgeInsets.only(
                               bottom: AppSpacing.spaceLg,
                             ),
-                            child: LoadingSkeleton.card(height: 230),
+                            child: OrderCardSkeleton(),
                           ),
                         ),
                       ),
@@ -495,12 +516,18 @@ class _OrderControls extends StatelessWidget {
               hintStyle: AppTypography.bodySmall.copyWith(
                 color: AppColors.textMuted,
               ),
+              filled: true,
+              fillColor: AppColors.surface,
+              focusColor: Colors.transparent,
+              hoverColor: Colors.transparent,
               prefixIcon: const Icon(
                 Icons.search_rounded,
                 color: AppColors.textMuted,
                 size: 20,
               ),
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
@@ -522,6 +549,9 @@ class _OrderControls extends StatelessWidget {
             child: DropdownButton<OrderStatus?>(
               value: selectedStatus,
               isExpanded: true,
+              dropdownColor: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              focusColor: Colors.transparent,
               icon: const Icon(
                 Icons.keyboard_arrow_down_rounded,
                 color: AppColors.textMuted,

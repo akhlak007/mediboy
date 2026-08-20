@@ -11,6 +11,7 @@ class AppTheme {
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.background,
       primaryColor: AppColors.primary,
+      canvasColor: AppColors.surface,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
@@ -34,6 +35,17 @@ class AppTheme {
         thickness: 1,
         space: 1,
       ),
+      inputDecorationTheme: const InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surface,
+        border: OutlineInputBorder(borderRadius: AppRadius.borderMd),
+      ),
+      dropdownMenuTheme: const DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(Colors.white),
+          surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+        ),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -49,87 +61,18 @@ class AppTheme {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: _LoaderPageTransitionsBuilder(),
-          TargetPlatform.iOS: _LoaderPageTransitionsBuilder(),
-          TargetPlatform.macOS: _LoaderPageTransitionsBuilder(),
-          TargetPlatform.windows: _LoaderPageTransitionsBuilder(),
-          TargetPlatform.linux: _LoaderPageTransitionsBuilder(),
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
+          TargetPlatform.macOS: ZoomPageTransitionsBuilder(),
+          TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+          TargetPlatform.linux: ZoomPageTransitionsBuilder(),
         },
       ),
     );
   }
 
   static ThemeData get darkTheme {
-    const scheme = ColorScheme.dark(
-      primary: Color(0xFF9DB7FF),
-      secondary: Color(0xFF38BDF8),
-      surface: Color(0xFF111827),
-      error: Color(0xFFFCA5A5),
-    );
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF0B1220),
-      cardTheme: CardThemeData(
-        color: scheme.surface,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.borderLg,
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: scheme.surface,
-        border: const OutlineInputBorder(borderRadius: AppRadius.borderMd),
-      ),
-      dividerTheme: DividerThemeData(
-        color: Colors.white.withValues(alpha: 0.1),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-      ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: _LoaderPageTransitionsBuilder(),
-          TargetPlatform.iOS: _LoaderPageTransitionsBuilder(),
-          TargetPlatform.macOS: _LoaderPageTransitionsBuilder(),
-          TargetPlatform.windows: _LoaderPageTransitionsBuilder(),
-          TargetPlatform.linux: _LoaderPageTransitionsBuilder(),
-        },
-      ),
-    );
-  }
-}
-
-class _LoaderPageTransitionsBuilder extends PageTransitionsBuilder {
-  const _LoaderPageTransitionsBuilder();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    if (route.isFirst) return child;
-
-    return AnimatedBuilder(
-      animation: animation,
-      child: child,
-      builder: (context, child) {
-        if (animation.status == AnimationStatus.completed) return child!;
-
-        return const ColoredBox(
-          color: AppColors.background,
-          child: Center(child: CircularProgressIndicator()),
-        );
-      },
-    );
+    // Keep brand-consistent light aesthetic so dark mode doesn't corrupt UI colors on devices
+    return lightTheme;
   }
 }

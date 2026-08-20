@@ -20,6 +20,7 @@ import '../../cart/presentation/providers/cart_provider.dart';
 import '../../pharmacy/domain/models/pharmacy_model.dart';
 import '../../product/domain/models/product_model.dart';
 import '../../../core/widgets/app_image.dart';
+import '../../../core/widgets/loading_skeleton.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -74,10 +75,7 @@ class HomePage extends ConsumerWidget {
                       message: 'No nearby pharmacies found.',
                     )
                   : _PharmacyCards(pharmacies: items),
-              loading: () => const SizedBox(
-                height: 180,
-                child: Center(child: CircularProgressIndicator()),
-              ),
+              loading: () => const PharmacyCardsSkeleton(),
               error: (_, __) => _PharmacyUnavailable(
                 message: 'Unable to load nearby pharmacies.',
                 onRetry: () => ref.invalidate(pharmaciesProvider),
@@ -97,10 +95,7 @@ class HomePage extends ConsumerWidget {
             const SizedBox(height: 8),
             products.when(
               data: (items) => _PopularProducts(products: items),
-              loading: () => const SizedBox(
-                height: 172,
-                child: Center(child: CircularProgressIndicator()),
-              ),
+              loading: () => const PopularProductsSkeleton(),
               error: (_, __) => const SizedBox.shrink(),
             ),
           ],

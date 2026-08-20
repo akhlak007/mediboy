@@ -318,7 +318,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             ],
           );
         },
-        loading: () => LoadingSkeleton.card(height: 400),
+        loading: () => const ProductDetailSkeleton(),
         error: (_, __) =>
             const Center(child: Text('Error loading product details')),
       ),

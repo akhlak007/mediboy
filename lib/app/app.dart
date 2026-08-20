@@ -4,7 +4,7 @@ import '../core/theme/app_theme.dart';
 import 'router/app_router.dart';
 
 final appThemeModeProvider = StateProvider<ThemeMode>(
-  (ref) => ThemeMode.system,
+  (ref) => ThemeMode.light,
 );
 
 class MediboyApp extends ConsumerWidget {

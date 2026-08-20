@@ -40,11 +40,19 @@ class AppDropdown extends StatelessWidget {
         const SizedBox(height: AppSpacing.spaceXs + 2),
         DropdownButtonFormField<String>(
           value: enabled ? value : null,
+          dropdownColor: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          focusColor: Colors.transparent,
           items: enabled
               ? items.map((item) {
                   return DropdownMenuItem<String>(
                     value: item.id,
-                    child: Text(item.name, style: AppTypography.bodyMedium),
+                    child: Text(
+                      item.name,
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                   );
                 }).toList()
               : null,

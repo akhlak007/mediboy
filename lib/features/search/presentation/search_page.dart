@@ -87,7 +87,7 @@ class SearchPage extends ConsumerWidget {
                   mainAxisSpacing: AppSpacing.spaceMd,
                 ),
                 itemCount: 4,
-                itemBuilder: (_, __) => LoadingSkeleton.card(height: 200),
+                itemBuilder: (_, __) => const ProductGridCardSkeleton(),
               ),
               error: (_, __) =>
                   const Center(child: Text('Error carrying out search')),
