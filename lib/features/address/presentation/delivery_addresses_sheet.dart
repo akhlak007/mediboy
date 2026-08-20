@@ -60,7 +60,6 @@ class DeliveryAddressesSheet extends ConsumerWidget {
                         .read(activeAddressProvider.notifier)
                         .setActive(addr.id);
                     ref.invalidate(pharmaciesProvider);
-                    ref.invalidate(popularProductsProvider);
                   },
                   onEdit: () {
                     AddAddressSheet.show(context, initialAddress: addr);

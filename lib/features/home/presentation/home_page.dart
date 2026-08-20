@@ -69,12 +69,19 @@ class HomePage extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             pharmacies.when(
-              data: (items) => _PharmacyCards(pharmacies: items),
+              data: (items) => items.isEmpty
+                  ? const _PharmacyUnavailable(
+                      message: 'No nearby pharmacies found.',
+                    )
+                  : _PharmacyCards(pharmacies: items),
               loading: () => const SizedBox(
                 height: 180,
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (_, __) => const SizedBox.shrink(),
+              error: (_, __) => _PharmacyUnavailable(
+                message: 'Unable to load nearby pharmacies.',
+                onRetry: () => ref.invalidate(pharmaciesProvider),
+              ),
             ),
             const SizedBox(height: 14),
             const _BenefitsStrip(),
@@ -341,6 +348,43 @@ class _PharmacyCards extends StatelessWidget {
           width: 170,
           child: _PharmacyCardTile(pharmacy: pharmacies[index]),
         ),
+      ),
+    );
+  }
+}
+
+class _PharmacyUnavailable extends StatelessWidget {
+  final String message;
+  final VoidCallback? onRetry;
+
+  const _PharmacyUnavailable({required this.message, this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.spaceMd),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.borderMd,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.local_pharmacy_outlined, color: AppColors.primary),
+          const SizedBox(height: AppSpacing.spaceXs),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            TextButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ],
       ),
     );
   }
@@ -618,9 +662,9 @@ class _PopularProductTile extends ConsumerWidget {
           height: 210,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: AppColors.border),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x06000000),
@@ -639,7 +683,7 @@ class _PopularProductTile extends ConsumerWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: AppColors.primaryLight,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text(
@@ -647,7 +691,7 @@ class _PopularProductTile extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 7,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF2563EB),
+                      color: AppColors.statusConfirmedForeground,
                     ),
                   ),
                 )
@@ -673,7 +717,7 @@ class _PopularProductTile extends ConsumerWidget {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 1),
@@ -681,7 +725,10 @@ class _PopularProductTile extends ConsumerWidget {
                 product.form,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 6),
               Row(
@@ -692,7 +739,7 @@ class _PopularProductTile extends ConsumerWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF001B50),
+                      color: AppColors.primary,
                     ),
                   ),
                   InkWell(
@@ -709,13 +756,13 @@ class _PopularProductTile extends ConsumerWidget {
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
-                        color: Color(0xFF001B50),
+                        color: AppColors.primary,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
                         Icons.shopping_cart_outlined,
                         size: 11,
-                        color: Colors.white,
+                        color: AppColors.surface,
                       ),
                     ),
                   ),

@@ -185,7 +185,6 @@ class _GuestLocationDialogState extends ConsumerState<GuestLocationDialog> {
           ),
         );
     ref.invalidate(pharmaciesProvider);
-    ref.invalidate(popularProductsProvider);
     if (context.mounted) Navigator.of(context).pop();
   }
 }

@@ -7,8 +7,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/buttons/app_button.dart';
-import '../../../core/widgets/pharmacy_card.dart';
-import '../../../core/widgets/product_card.dart';
 import '../../../core/widgets/loading_skeleton.dart';
 import '../../../core/widgets/app_bar/mediboy_header.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
@@ -46,10 +44,6 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
   @override
   Widget build(BuildContext context) {
     final productAsync = ref.watch(productDetailProvider(widget.productId));
-    final pharmaciesAsync = ref.watch(pharmaciesProvider);
-    final relatedProductsAsync = ref.watch(
-      relatedProductsProvider(widget.productId),
-    );
 
     final auth = ref.watch(authStateProvider);
     final address = ref.watch(activeAddressProvider).valueOrNull;
@@ -321,61 +315,6 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.spaceXl),
-
-              // Nearest Pharmacies
-              Text('Nearest Pharmacies', style: AppTypography.h3),
-              const SizedBox(height: AppSpacing.spaceSm),
-              SizedBox(
-                height: 145,
-                child: pharmaciesAsync.when(
-                  data: (pharmacies) => ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: pharmacies.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(width: AppSpacing.spaceMd),
-                    itemBuilder: (context, index) =>
-                        PharmacyCard(pharmacy: pharmacies[index]),
-                  ),
-                  loading: () => LoadingSkeleton.card(height: 145),
-                  error: (_, __) => const SizedBox.shrink(),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.spaceXl),
-
-              // Related Products
-              Text('Popular Product', style: AppTypography.h3),
-              const SizedBox(height: AppSpacing.spaceSm),
-              relatedProductsAsync.when(
-                data: (products) => GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.70,
-                    crossAxisSpacing: AppSpacing.spaceMd,
-                    mainAxisSpacing: AppSpacing.spaceMd,
-                  ),
-                  itemCount: products.length,
-                  itemBuilder: (context, index) {
-                    final item = products[index];
-                    return ProductCard(
-                      product: item,
-                      onTap: () {
-                        context.pushNamed(
-                          RouteNames.productDetail,
-                          pathParameters: {'id': item.id},
-                        );
-                      },
-                      onAddToCart: () {
-                        ref.read(cartProvider.notifier).addToCart(item);
-                      },
-                    );
-                  },
-                ),
-                loading: () => LoadingSkeleton.card(height: 200),
-                error: (_, __) => const SizedBox.shrink(),
-              ),
             ],
           );
         },
@@ -426,12 +365,4 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
 
 final productDetailProvider = FutureProvider.family((ref, String id) async {
   return ref.watch(productRepositoryProvider).getProductById(id);
-});
-
-final relatedProductsProvider = FutureProvider.family((ref, String id) async {
-  return ref.watch(productRepositoryProvider).getRelatedProducts(id);
-});
-
-final pharmaciesProvider = FutureProvider((ref) async {
-  return ref.watch(pharmacyRepositoryProvider).getNearestPharmacies();
 });
