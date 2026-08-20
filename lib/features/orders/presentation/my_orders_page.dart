@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/router/route_names.dart';
 import '../../../core/providers/repository_providers.dart';
@@ -18,7 +19,11 @@ import '../domain/models/order_model.dart';
 final orderFilterStatusProvider = StateProvider<OrderStatus?>((ref) => null);
 final orderSearchQueryProvider = StateProvider<String>((ref) => '');
 
-final ordersListProvider = FutureProvider<List<OrderModel>>((ref) async {
+final allOrdersProvider = FutureProvider<List<OrderModel>>((ref) {
+  return ref.watch(orderRepositoryProvider).getOrders();
+});
+
+final ordersListProvider = FutureProvider<List<OrderModel>>((ref) {
   return ref
       .watch(orderRepositoryProvider)
       .getOrders(
@@ -43,68 +48,98 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     super.dispose();
   }
 
+  Future<void> _refresh() async {
+    ref.invalidate(allOrdersProvider);
+    ref.invalidate(ordersListProvider);
+    await ref.read(ordersListProvider.future);
+  }
+
   @override
   Widget build(BuildContext context) {
     final selectedStatus = ref.watch(orderFilterStatusProvider);
     final ordersAsync = ref.watch(ordersListProvider);
+    final allOrders = ref.watch(allOrdersProvider).valueOrNull ?? const [];
     final cartItems = ref.watch(cartProvider).totalItemCount;
     final isAuthenticated =
         ref.watch(authStateProvider).status == AuthStatus.authenticated;
+    final topPadding = MediaQuery.paddingOf(context).top;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: Stack(
           children: [
-            _OrdersHeader(onBack: () => context.goNamed(RouteNames.home)),
-            Expanded(
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: topPadding + 140,
+              child: const ColoredBox(
+                color: AppColors.ordersHeader,
+              ),
+            ),
+            SafeArea(
+              bottom: false,
               child: RefreshIndicator(
-                onRefresh: () async => ref.invalidate(ordersListProvider),
+                onRefresh: _refresh,
                 child: CustomScrollView(
                   slivers: [
                     SliverToBoxAdapter(
-                      child: Transform.translate(
-                        offset: const Offset(0, -18),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.spaceMd,
-                          ),
-                          child: Column(
-                            children: [
-                              _StatusSummary(
-                                selectedStatus: selectedStatus,
-                                onSelected: (status) =>
-                                    ref
-                                            .read(
-                                              orderFilterStatusProvider
-                                                  .notifier,
-                                            )
-                                            .state =
-                                        status,
-                              ),
-                              const SizedBox(height: AppSpacing.spaceMd),
-                              _OrderControls(
-                                controller: _searchController,
-                                selectedStatus: selectedStatus,
-                                onSearch: (value) =>
-                                    ref
-                                            .read(
-                                              orderSearchQueryProvider.notifier,
-                                            )
-                                            .state =
-                                        value,
-                                onStatusChanged: (value) =>
-                                    ref
-                                            .read(
-                                              orderFilterStatusProvider
-                                                  .notifier,
-                                            )
-                                            .state =
-                                        value,
-                              ),
-                            ],
-                          ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.spaceLg,
+                          AppSpacing.spaceSm,
+                          AppSpacing.spaceLg,
+                          AppSpacing.spaceMd,
+                        ),
+                        child: _OrdersHeader(
+                          onBack: () => context.goNamed(RouteNames.home),
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.spaceLg,
+                        ),
+                        child: Column(
+                          children: [
+                            _StatusSummary(
+                              orders: allOrders,
+                              selectedStatus: selectedStatus,
+                              onSelected: (status) =>
+                                  ref
+                                          .read(
+                                            orderFilterStatusProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      status,
+                            ),
+                            const SizedBox(height: AppSpacing.spaceMd),
+                            _OrderControls(
+                              controller: _searchController,
+                              selectedStatus: selectedStatus,
+                              onSearch: (value) =>
+                                  ref
+                                          .read(
+                                            orderSearchQueryProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      value,
+                              onStatusChanged: (status) =>
+                                  ref
+                                          .read(
+                                            orderFilterStatusProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      status,
+                            ),
+                            const SizedBox(height: AppSpacing.spaceMd),
+                          ],
                         ),
                       ),
                     ),
@@ -113,61 +148,86 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                           ? SliverFillRemaining(
                               hasScrollBody: false,
                               child: EmptyState(
-                                icon: Icons.assignment_outlined,
+                                icon: Icons.receipt_long_outlined,
                                 title: 'No Orders Found',
                                 description:
-                                    'No orders match your filter criteria.',
-                                buttonLabel: 'Explore Medicines',
-                                onAction: () =>
-                                    context.goNamed(RouteNames.home),
+                                    'No orders match your current search.',
+                                buttonLabel: 'Clear Filters',
+                                onAction: () {
+                                  _searchController.clear();
+                                  ref
+                                          .read(
+                                            orderSearchQueryProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      '';
+                                  ref
+                                          .read(
+                                            orderFilterStatusProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      null;
+                                },
                               ),
                             )
                           : SliverPadding(
                               padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.spaceMd,
+                                AppSpacing.spaceLg,
                                 0,
-                                AppSpacing.spaceMd,
+                                AppSpacing.spaceLg,
                                 AppSpacing.spaceXl,
                               ),
-                              sliver: SliverList(
-                                delegate: SliverChildListDelegate([
-                                  ...orders.map(
-                                    (order) => Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: AppSpacing.spaceMd,
-                                      ),
-                                      child: OrderCard(
-                                        order: order,
-                                        onViewDetails: () => context.pushNamed(
-                                          RouteNames.orderDetail,
-                                          pathParameters: {
-                                            'orderNumber': order.orderNumber,
-                                          },
-                                        ),
-                                        onCancelOrder: () async {
-                                          await ref
-                                              .read(orderRepositoryProvider)
-                                              .cancelOrder(order.orderNumber);
-                                          ref.invalidate(ordersListProvider);
-                                        },
-                                      ),
+                              sliver: SliverList.builder(
+                                itemCount: orders.length,
+                                itemBuilder: (context, index) {
+                                  final order = orders[index];
+                                  return Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.spaceLg,
                                     ),
-                                  ),
-                                  const _OrderGuide(),
-                                  const SizedBox(height: AppSpacing.spaceLg),
-                                  _PaginationFooter(orderCount: orders.length),
-                                ]),
+                                    child: OrderCard(
+                                      order: order,
+                                      onViewDetails: () =>
+                                          context.pushNamed(
+                                            RouteNames.orderDetail,
+                                            pathParameters: {
+                                              'orderNumber':
+                                                  order.orderNumber,
+                                            },
+                                          ),
+                                      onCancelOrder: () async {
+                                        await ref
+                                            .read(orderRepositoryProvider)
+                                            .cancelOrder(order.orderNumber);
+                                        ref.invalidate(allOrdersProvider);
+                                        ref.invalidate(ordersListProvider);
+                                      },
+                                      onOrderAgain: () {
+                                        for (final item in order.items) {
+                                          ref
+                                              .read(cartProvider.notifier)
+                                              .addToCart(
+                                                item.product,
+                                                quantity: item.quantity,
+                                              );
+                                        }
+                                      },
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                       loading: () => SliverPadding(
-                        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+                        padding: const EdgeInsets.all(AppSpacing.spaceLg),
                         sliver: SliverList.builder(
-                          itemCount: 3,
+                          itemCount: 2,
                           itemBuilder: (_, __) => Padding(
                             padding: const EdgeInsets.only(
-                              bottom: AppSpacing.spaceMd,
+                              bottom: AppSpacing.spaceLg,
                             ),
-                            child: LoadingSkeleton.card(height: 190),
+                            child: LoadingSkeleton.card(height: 230),
                           ),
                         ),
                       ),
@@ -181,13 +241,13 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
             ),
           ],
         ),
-      ),
-      bottomNavigationBar: MediboyBottomNav(
-        currentIndex: 2,
-        cartBadge: cartItems,
-        orderBadge: 3,
-        showAuthenticatedBadges: isAuthenticated,
-        onTap: (index) => _navigate(context, index, isAuthenticated),
+        bottomNavigationBar: MediboyBottomNav(
+          currentIndex: 2,
+          cartBadge: cartItems,
+          orderBadge: allOrders.length,
+          showAuthenticatedBadges: isAuthenticated,
+          onTap: (index) => _navigate(context, index, isAuthenticated),
+        ),
       ),
     );
   }
@@ -215,140 +275,180 @@ class _OrdersHeader extends StatelessWidget {
   const _OrdersHeader({required this.onBack});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 112,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.spaceSm,
-        AppSpacing.spaceSm,
-        AppSpacing.spaceLg,
-        AppSpacing.spaceXl,
-      ),
-      color: AppColors.primary,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IconButton(
-            onPressed: onBack,
-            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+  Widget build(BuildContext context) => Row(
+    children: [
+      InkWell(
+        onTap: onBack,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.ordersHeader,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.25),
+            ),
+          ),
+          child: const Icon(
+            Icons.chevron_left_rounded,
+            size: 24,
             color: AppColors.surface,
           ),
-          const SizedBox(width: AppSpacing.spaceXs),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'My Orders',
-                  style: AppTypography.h3.copyWith(color: AppColors.surface),
-                ),
-                Text(
-                  'Track all your orders',
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.surface.withValues(alpha: 0.75),
-                  ),
-                ),
-              ],
+        ),
+      ),
+      const SizedBox(width: AppSpacing.spaceMd),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'My Orders',
+            style: AppTypography.h3.copyWith(
+              color: AppColors.surface,
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Track my all orders',
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.surface.withValues(alpha: 0.72),
+              fontSize: 12,
             ),
           ),
         ],
       ),
-    );
-  }
+    ],
+  );
 }
 
 class _StatusSummary extends StatelessWidget {
+  final List<OrderModel> orders;
   final OrderStatus? selectedStatus;
   final ValueChanged<OrderStatus?> onSelected;
 
   const _StatusSummary({
+    required this.orders,
     required this.selectedStatus,
     required this.onSelected,
   });
 
-  static const _items = [
-    (OrderStatus.pending, Icons.schedule_rounded, '1'),
-    (OrderStatus.confirmed, Icons.receipt_long_rounded, '2'),
-    (OrderStatus.onTheWay, Icons.delivery_dining_rounded, '5'),
-    (OrderStatus.delivered, Icons.inventory_2_outlined, '100+'),
-    (OrderStatus.cancelled, Icons.cancel_presentation_rounded, '3'),
-  ];
+  int _count(OrderStatus status) {
+    if (status == OrderStatus.outForDelivery) {
+      return orders
+          .where(
+            (order) =>
+                order.status == OrderStatus.outForDelivery ||
+                order.status == OrderStatus.onTheWay,
+          )
+          .length;
+    }
+    return orders.where((order) => order.status == status).length;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.spaceSm,
-        AppSpacing.spaceMd,
-        AppSpacing.spaceSm,
-        AppSpacing.spaceLg,
+    final items = [
+      (OrderStatus.pending, Icons.access_time_rounded, 'Pending'),
+      (OrderStatus.confirmed, Icons.description_outlined, 'Confirmed'),
+      (
+        OrderStatus.outForDelivery,
+        Icons.directions_bike_rounded,
+        'On the Way',
       ),
-      decoration: const BoxDecoration(
+      (OrderStatus.delivered, Icons.inventory_2_outlined, 'Delivered'),
+      (OrderStatus.cancelled, Icons.assignment_late_outlined, 'Cancelled'),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spaceMd,
+        vertical: AppSpacing.spaceLg,
+      ),
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppRadius.borderLg,
-        boxShadow: AppElevation.elevationMedium,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(15, 23, 42, 0.08),
+            offset: Offset(0, 4),
+            blurRadius: 16,
+          ),
+        ],
       ),
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 38,
+                height: 38,
                 decoration: const BoxDecoration(
-                  color: AppColors.primaryLight,
+                  color: AppColors.orderIconLavender,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.shopping_bag_outlined,
-                  color: AppColors.primary,
+                  Icons.work_outline_rounded,
+                  color: AppColors.ordersHeader,
+                  size: 20,
                 ),
               ),
-              const SizedBox(width: AppSpacing.spaceSm),
-              Text('My Orders', style: AppTypography.h4),
+              const SizedBox(width: AppSpacing.spaceMd),
+              Text(
+                'My Orders',
+                style: AppTypography.h4.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.spaceMd),
+          const SizedBox(height: 14),
           Row(
-            children: _items.map((item) {
+            children: items.map((item) {
               final selected = selectedStatus == item.$1;
               final color = _statusColor(item.$1);
+              final count = _count(item.$1);
+              final countStr = count > 99 ? '100+' : '$count';
+
               return Expanded(
                 child: InkWell(
                   onTap: () => onSelected(selected ? null : item.$1),
-                  borderRadius: AppRadius.borderMd,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Column(
-                      children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? color.withValues(alpha: 0.16)
-                                : Colors.transparent,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(5),
-                            child: Icon(item.$2, size: 18, color: color),
+                  borderRadius: AppRadius.borderSm,
+                  child: Column(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: _statusBackground(item.$1),
+                          shape: BoxShape.circle,
+                          border: selected ? Border.all(color: color, width: 2) : null,
+                        ),
+                        child: Icon(item.$2, size: 17, color: color),
+                      ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        child: Text(
+                          item.$3,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.orderLabel,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          child: Text(
-                            item.$1.label,
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        countStr,
+                        style: AppTypography.bodyMedium.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
                         ),
-                        Text(item.$3, style: AppTypography.caption),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               );
@@ -374,223 +474,99 @@ class _OrderControls extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          flex: 2,
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        flex: 65,
+        child: Container(
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border, width: 1.2),
+          ),
           child: TextField(
             controller: controller,
             onChanged: onSearch,
-            style: AppTypography.bodySmall,
+            textAlignVertical: TextAlignVertical.center,
+            style: AppTypography.bodyMedium,
             decoration: InputDecoration(
-              hintText: 'Search by order number',
+              hintText: 'search by order number',
               hintStyle: AppTypography.bodySmall.copyWith(
                 color: AppColors.textMuted,
               ),
               prefixIcon: const Icon(
                 Icons.search_rounded,
                 color: AppColors.textMuted,
+                size: 20,
               ),
-              filled: true,
-              fillColor: AppColors.surface,
-              contentPadding: EdgeInsets.zero,
-              border: OutlineInputBorder(
-                borderRadius: AppRadius.borderMd,
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: AppRadius.borderMd,
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
+              border: InputBorder.none,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.spaceSm),
-        Expanded(
-          child: PopupMenuButton<OrderStatus?>(
-            onSelected: onStatusChanged,
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: null, child: Text('All Status')),
-              ...OrderStatus.values.map(
-                (status) =>
-                    PopupMenuItem(value: status, child: Text(status.label)),
+      ),
+      const SizedBox(width: AppSpacing.spaceSm),
+      Expanded(
+        flex: 35,
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceMd),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border, width: 1.2),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<OrderStatus?>(
+              value: selectedStatus,
+              isExpanded: true,
+              icon: const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: AppColors.textMuted,
+                size: 20,
               ),
-            ],
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.spaceMd,
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: AppRadius.borderMd,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        selectedStatus?.label ?? 'All Status',
-                        style: AppTypography.bodySmall.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('All Status')),
+                ...OrderStatus.values
+                    .where((status) => status != OrderStatus.onTheWay)
+                    .map(
+                      (status) => DropdownMenuItem(
+                        value: status,
+                        child: Text(status.label),
                       ),
                     ),
-                  ),
-                  const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: AppColors.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _OrderGuide extends StatelessWidget {
-  const _OrderGuide();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.spaceMd),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.borderLg,
-        border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final sections = [
-            _GuideSection(
-              title: 'Status steps',
-              lines: const [
-                'Pending',
-                'Confirmed',
-                'Processing',
-                'On the way',
-                'Delivered',
-                'Cancelled',
               ],
+              onChanged: onStatusChanged,
             ),
-            const _GuideSection(
-              title: 'Payment status',
-              lines: ['Paid', 'Partial', 'Pending', 'Failed', 'Refunded'],
-            ),
-            const _GuideSection(title: 'Prepaid', lines: ['Yes', 'No']),
-            const _GuideSection(
-              title: 'Payment method',
-              lines: ['Cash on Delivery', 'Cash', 'Online'],
-            ),
-          ];
-          return Wrap(
-            spacing: AppSpacing.spaceLg,
-            runSpacing: AppSpacing.spaceLg,
-            children: sections
-                .map(
-                  (section) => SizedBox(
-                    width: constraints.maxWidth > 560
-                        ? (constraints.maxWidth - 48) / 4
-                        : (constraints.maxWidth - 16) / 2,
-                    child: section,
-                  ),
-                )
-                .toList(),
-          );
-        },
+          ),
+        ),
       ),
-    );
-  }
-}
-
-class _GuideSection extends StatelessWidget {
-  final String title;
-  final List<String> lines;
-
-  const _GuideSection({required this.title, required this.lines});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: AppTypography.bodySmall),
-        const SizedBox(height: AppSpacing.spaceXs),
-        ...lines.map(
-          (line) => Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Text(
-              '• $line',
-              style: AppTypography.caption.copyWith(color: _guideColor(line)),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PaginationFooter extends StatelessWidget {
-  final int orderCount;
-
-  const _PaginationFooter({required this.orderCount});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            'Showing 1–$orderCount of $orderCount orders',
-            style: AppTypography.caption,
-          ),
-        ),
-        IconButton.filledTonal(
-          onPressed: null,
-          icon: const Icon(Icons.arrow_back_rounded),
-          iconSize: 18,
-        ),
-        Text('1 of 1', style: AppTypography.caption),
-        IconButton.filledTonal(
-          onPressed: null,
-          icon: const Icon(Icons.arrow_forward_rounded),
-          iconSize: 18,
-        ),
-      ],
-    );
-  }
+    ],
+  );
 }
 
 Color _statusColor(OrderStatus status) => switch (status) {
   OrderStatus.pending => AppColors.statusPendingForeground,
   OrderStatus.confirmed => AppColors.statusConfirmedForeground,
+  OrderStatus.outForDelivery ||
   OrderStatus.onTheWay => AppColors.statusOnTheWayForeground,
   OrderStatus.delivered => AppColors.statusDeliveredForeground,
   OrderStatus.cancelled => AppColors.statusCancelledForeground,
-  OrderStatus.processing => AppColors.statusProcessingForeground,
+  _ => AppColors.textSecondary,
 };
 
-Color _guideColor(String label) {
-  final value = label.toLowerCase();
-  if (value.contains('deliver') || value == 'paid') {
-    return AppColors.statusDeliveredForeground;
-  }
-  if (value.contains('cancel') || value.contains('fail')) {
-    return AppColors.statusCancelledForeground;
-  }
-  if (value.contains('confirm')) return AppColors.statusConfirmedForeground;
-  if (value.contains('process')) return AppColors.statusProcessingForeground;
-  if (value.contains('way')) return AppColors.statusOnTheWayForeground;
-  if (value.contains('pending') || value.contains('partial')) {
-    return AppColors.statusPendingForeground;
-  }
-  return AppColors.textSecondary;
-}
+Color _statusBackground(OrderStatus status) => switch (status) {
+  OrderStatus.pending => AppColors.statusPendingBg,
+  OrderStatus.confirmed => AppColors.statusConfirmedBg,
+  OrderStatus.outForDelivery ||
+  OrderStatus.onTheWay => AppColors.statusOnTheWayBg,
+  OrderStatus.delivered => AppColors.statusDeliveredBg,
+  OrderStatus.cancelled => AppColors.statusCancelledBg,
+  _ => AppColors.surfaceSecondary,
+};

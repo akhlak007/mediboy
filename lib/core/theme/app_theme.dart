@@ -58,6 +58,52 @@ class AppTheme {
       ),
     );
   }
+
+  static ThemeData get darkTheme {
+    const scheme = ColorScheme.dark(
+      primary: Color(0xFF9DB7FF),
+      secondary: Color(0xFF38BDF8),
+      surface: Color(0xFF111827),
+      error: Color(0xFFFCA5A5),
+    );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xFF0B1220),
+      cardTheme: CardThemeData(
+        color: scheme.surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.borderLg,
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surface,
+        border: const OutlineInputBorder(borderRadius: AppRadius.borderMd),
+      ),
+      dividerTheme: DividerThemeData(
+        color: Colors.white.withValues(alpha: 0.1),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _LoaderPageTransitionsBuilder(),
+          TargetPlatform.iOS: _LoaderPageTransitionsBuilder(),
+          TargetPlatform.macOS: _LoaderPageTransitionsBuilder(),
+          TargetPlatform.windows: _LoaderPageTransitionsBuilder(),
+          TargetPlatform.linux: _LoaderPageTransitionsBuilder(),
+        },
+      ),
+    );
+  }
 }
 
 class _LoaderPageTransitionsBuilder extends PageTransitionsBuilder {

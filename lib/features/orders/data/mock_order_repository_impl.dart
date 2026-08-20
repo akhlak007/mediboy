@@ -57,6 +57,9 @@ class MockOrderRepositoryImpl implements OrderRepository {
         OrderItemModel(product: _sergel, quantity: 2, unitPrice: 500.00),
         OrderItemModel(product: _ace, quantity: 1, unitPrice: 250.00),
       ],
+      customerName: 'Arif Rahman',
+      deliveryAddress: 'House 12, Road 4, Chasara, Narayanganj',
+      assignedDeliveryPerson: 'Sabbir Hossain',
     ),
     const OrderModel(
       orderNumber: 'MB1024',
@@ -68,6 +71,9 @@ class MockOrderRepositoryImpl implements OrderRepository {
       grandTotal: 350.00,
       pharmacy: _mediplus,
       items: [OrderItemModel(product: _sergel, quantity: 1, unitPrice: 350.00)],
+      customerName: 'Nusrat Jahan',
+      deliveryAddress: 'Block C, Bashundhara R/A, Dhaka',
+      assignedDeliveryPerson: 'Rafi Ahmed',
     ),
     const OrderModel(
       orderNumber: 'MB1023',
@@ -82,6 +88,9 @@ class MockOrderRepositoryImpl implements OrderRepository {
         OrderItemModel(product: _sergel, quantity: 3, unitPrice: 500.00),
         OrderItemModel(product: _ace, quantity: 2, unitPrice: 300.00),
       ],
+      customerName: 'Tanvir Hasan',
+      deliveryAddress: 'Dhanmondi 27, Dhaka',
+      assignedDeliveryPerson: 'Mahin Islam',
     ),
     const OrderModel(
       orderNumber: 'MB1022',
@@ -93,6 +102,9 @@ class MockOrderRepositoryImpl implements OrderRepository {
       grandTotal: 560.00,
       pharmacy: _mediplus,
       items: [OrderItemModel(product: _sergel, quantity: 2, unitPrice: 280.00)],
+      customerName: 'Sadia Islam',
+      deliveryAddress: 'Uttara Sector 7, Dhaka',
+      assignedDeliveryPerson: 'Not assigned',
     ),
   ];
 
@@ -141,8 +153,59 @@ class MockOrderRepositoryImpl implements OrderRepository {
         grandTotal: old.grandTotal,
         pharmacy: old.pharmacy,
         items: old.items,
+        customerName: old.customerName,
+        deliveryAddress: old.deliveryAddress,
+        assignedDeliveryPerson: old.assignedDeliveryPerson,
       );
     }
+  }
+
+  @override
+  Future<void> updateOrderStatus(String orderNumber, OrderStatus status) async {
+    await Future.delayed(const Duration(milliseconds: 180));
+    final index = _orders.indexWhere(
+      (order) => order.orderNumber == orderNumber,
+    );
+    if (index < 0) return;
+    final old = _orders[index];
+    _orders[index] = OrderModel(
+      orderNumber: old.orderNumber,
+      date: old.date,
+      time: old.time,
+      status: status,
+      paymentStatus: old.paymentStatus,
+      paymentMethod: old.paymentMethod,
+      grandTotal: old.grandTotal,
+      pharmacy: old.pharmacy,
+      items: old.items,
+      customerName: old.customerName,
+      deliveryAddress: old.deliveryAddress,
+      assignedDeliveryPerson: old.assignedDeliveryPerson,
+    );
+  }
+
+  @override
+  Future<void> issueRefund(String orderNumber) async {
+    await Future.delayed(const Duration(milliseconds: 180));
+    final index = _orders.indexWhere(
+      (order) => order.orderNumber == orderNumber,
+    );
+    if (index < 0) return;
+    final old = _orders[index];
+    _orders[index] = OrderModel(
+      orderNumber: old.orderNumber,
+      date: old.date,
+      time: old.time,
+      status: OrderStatus.refunded,
+      paymentStatus: PaymentStatus.refunded,
+      paymentMethod: old.paymentMethod,
+      grandTotal: old.grandTotal,
+      pharmacy: old.pharmacy,
+      items: old.items,
+      customerName: old.customerName,
+      deliveryAddress: old.deliveryAddress,
+      assignedDeliveryPerson: old.assignedDeliveryPerson,
+    );
   }
 
   @override
@@ -166,6 +229,7 @@ class MockOrderRepositoryImpl implements OrderRepository {
       grandTotal: total,
       pharmacy: _mediplus,
       items: items,
+      deliveryAddress: deliveryAddress,
     );
     _orders.insert(0, newOrder);
     return newOrder;

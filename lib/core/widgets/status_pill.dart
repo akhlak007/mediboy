@@ -25,35 +25,35 @@ class StatusPill extends StatelessWidget {
           label: 'Pending',
           backgroundColor: AppColors.statusPendingBg,
           foregroundColor: AppColors.statusPendingForeground,
-          icon: Icons.hourglass_empty_rounded,
+          icon: Icons.circle,
         );
       case OrderStatus.confirmed:
         return const StatusPill(
           label: 'Confirmed',
           backgroundColor: AppColors.statusConfirmedBg,
           foregroundColor: AppColors.statusConfirmedForeground,
-          icon: Icons.check_circle_outline_rounded,
+          icon: Icons.circle,
         );
       case OrderStatus.onTheWay:
         return const StatusPill(
           label: 'On the Way',
           backgroundColor: AppColors.statusOnTheWayBg,
           foregroundColor: AppColors.statusOnTheWayForeground,
-          icon: Icons.delivery_dining_rounded,
+          icon: Icons.circle,
         );
       case OrderStatus.delivered:
         return const StatusPill(
           label: 'Delivered',
           backgroundColor: AppColors.statusDeliveredBg,
           foregroundColor: AppColors.statusDeliveredForeground,
-          icon: Icons.verified_rounded,
+          icon: Icons.circle,
         );
       case OrderStatus.cancelled:
         return const StatusPill(
           label: 'Cancelled',
           backgroundColor: AppColors.statusCancelledBg,
           foregroundColor: AppColors.statusCancelledForeground,
-          icon: Icons.cancel_outlined,
+          icon: Icons.circle,
         );
       case OrderStatus.processing:
         return const StatusPill(
@@ -61,6 +61,42 @@ class StatusPill extends StatelessWidget {
           backgroundColor: AppColors.statusProcessingBg,
           foregroundColor: AppColors.statusProcessingForeground,
           icon: Icons.autorenew_rounded,
+        );
+      case OrderStatus.packed:
+      case OrderStatus.readyForPickup:
+        return StatusPill(
+          label: status.label,
+          backgroundColor: AppColors.statusPackedBg,
+          foregroundColor: AppColors.statusPackedForeground,
+          icon: Icons.inventory_2_outlined,
+        );
+      case OrderStatus.shipped:
+        return const StatusPill(
+          label: 'Shipped',
+          backgroundColor: AppColors.statusShippedBg,
+          foregroundColor: AppColors.statusShippedForeground,
+          icon: Icons.local_shipping_outlined,
+        );
+      case OrderStatus.outForDelivery:
+        return const StatusPill(
+          label: 'Out for Delivery',
+          backgroundColor: AppColors.statusOnTheWayBg,
+          foregroundColor: AppColors.statusOnTheWayForeground,
+          icon: Icons.circle,
+        );
+      case OrderStatus.returned:
+        return const StatusPill(
+          label: 'Returned',
+          backgroundColor: AppColors.statusReturnedBg,
+          foregroundColor: AppColors.statusReturnedForeground,
+          icon: Icons.keyboard_return_rounded,
+        );
+      case OrderStatus.refunded:
+        return const StatusPill(
+          label: 'Refunded',
+          backgroundColor: AppColors.statusRefundedBg,
+          foregroundColor: AppColors.statusRefundedForeground,
+          icon: Icons.currency_exchange_rounded,
         );
     }
   }
@@ -109,6 +145,13 @@ class StatusPill extends StatelessWidget {
           foregroundColor: AppColors.payRefundedForeground,
           icon: Icons.replay_rounded,
         );
+      case PaymentStatus.chargeback:
+        return const StatusPill(
+          label: 'Chargeback',
+          backgroundColor: AppColors.statusChargebackBg,
+          foregroundColor: AppColors.statusChargebackForeground,
+          icon: Icons.gpp_bad_outlined,
+        );
     }
   }
 
@@ -149,6 +192,34 @@ class StatusPill extends StatelessWidget {
           foregroundColor: AppColors.methodPrepaidForeground,
           icon: Icons.credit_card_rounded,
         );
+      case PaymentMethod.cash:
+        return const StatusPill(
+          label: 'Cash',
+          backgroundColor: AppColors.methodCashBg,
+          foregroundColor: AppColors.methodCashForeground,
+          icon: Icons.payments_rounded,
+        );
+      case PaymentMethod.online:
+        return const StatusPill(
+          label: 'Online Payment',
+          backgroundColor: AppColors.methodPrepaidBg,
+          foregroundColor: AppColors.methodPrepaidForeground,
+          icon: Icons.language_rounded,
+        );
+      case PaymentMethod.bankTransfer:
+        return const StatusPill(
+          label: 'Bank Transfer',
+          backgroundColor: AppColors.methodPrepaidBg,
+          foregroundColor: AppColors.methodPrepaidForeground,
+          icon: Icons.account_balance_outlined,
+        );
+      case PaymentMethod.cardPayment:
+        return const StatusPill(
+          label: 'Card Payment',
+          backgroundColor: AppColors.methodPrepaidBg,
+          foregroundColor: AppColors.methodPrepaidForeground,
+          icon: Icons.credit_card_rounded,
+        );
     }
   }
 
@@ -167,7 +238,11 @@ class StatusPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: foregroundColor),
+            Icon(
+              icon,
+              size: icon == Icons.circle ? 7 : 13,
+              color: foregroundColor,
+            ),
             const SizedBox(width: 4),
           ],
           Text(

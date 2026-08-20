@@ -1,15 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mediboy/core/theme/app_colors.dart';
+import 'package:mediboy/core/widgets/order_card.dart';
 import 'package:mediboy/core/widgets/status_pill.dart';
 import 'package:mediboy/core/widgets/status_stepper.dart';
+import 'package:mediboy/core/utils/text_utils.dart';
+import 'package:mediboy/features/cart/presentation/cart_page.dart';
+import 'package:mediboy/features/offers/presentation/offers_page.dart';
 import 'package:mediboy/features/orders/domain/models/order_model.dart';
+import 'package:mediboy/features/orders/presentation/my_orders_page.dart';
+import 'package:mediboy/features/pharmacy/domain/models/pharmacy_model.dart';
+import 'package:mediboy/features/product/domain/models/product_model.dart';
 
 void main() {
   test('Design system color tokens consistency', () {
     expect(AppColors.primary.toARGB32(), 0xFF001B50);
-    expect(AppColors.statusConfirmedBg.toARGB32(), 0xFFDBEAFE);
-    expect(AppColors.statusConfirmedForeground.toARGB32(), 0xFF2563EB);
+    expect(AppColors.statusPendingForeground.toARGB32(), 0xFFF5A623);
+    expect(AppColors.statusConfirmedForeground.toARGB32(), 0xFF2D6CDF);
+    expect(AppColors.statusOnTheWayForeground.toARGB32(), 0xFF9B59F6);
+    expect(AppColors.statusDeliveredForeground.toARGB32(), 0xFF2ECC71);
+    expect(AppColors.statusCancelledForeground.toARGB32(), 0xFFE74C3C);
   });
 
   testWidgets('StatusPill renders correctly with order status tokens', (
@@ -35,7 +46,190 @@ void main() {
     );
     expect(find.text('Pending'), findsOneWidget);
     expect(find.text('Confirmed'), findsOneWidget);
-    expect(find.text('On the Way'), findsOneWidget);
+    expect(find.text('Processing'), findsOneWidget);
+    expect(find.text('Packed'), findsOneWidget);
+    expect(find.text('Shipped'), findsOneWidget);
+    expect(find.text('Out for Delivery'), findsOneWidget);
     expect(find.text('Delivered'), findsOneWidget);
+  });
+
+  testWidgets('OrderCard renders properly with details and action buttons', (
+    WidgetTester tester,
+  ) async {
+    const dummyProduct = ProductModel(
+      id: 'p1',
+      name: 'Napa Extra',
+      genericName: 'Paracetamol',
+      manufacturer: 'Beximco',
+      strength: '500mg',
+      form: 'Tablet',
+      packSize: '10s',
+      price: 25.0,
+      mrp: 30.0,
+      description: 'Pain relief and fever medication',
+      imageUrl: 'assets/images/dummy.png',
+    );
+
+    const dummyPharmacy = PharmacyModel(
+      id: 'ph1',
+      name: 'Central Pharma',
+      address: 'Dhanmondi, Dhaka',
+      rating: 4.8,
+      hours: '24 Hours',
+      eta: '30 mins',
+    );
+
+    final dummyOrder = OrderModel(
+      orderNumber: '123456',
+      date: '03 june 2026',
+      time: '22:10:30',
+      status: OrderStatus.confirmed,
+      paymentStatus: PaymentStatus.pending,
+      paymentMethod: PaymentMethod.cashOnDelivery,
+      grandTotal: 12000,
+      pharmacy: dummyPharmacy,
+      items: const [
+        OrderItemModel(product: dummyProduct, quantity: 3, unitPrice: 4000),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrderCard(
+            order: dummyOrder,
+            onViewDetails: () {},
+            onCancelOrder: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('#123456'), findsOneWidget);
+    expect(find.text('Confirmed'), findsOneWidget);
+    expect(find.text('3 Items'), findsOneWidget);
+    expect(find.text('Cash on Delivery'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('No'), findsOneWidget);
+    expect(find.text('12000'), findsOneWidget);
+    expect(find.text('View Details'), findsOneWidget);
+    expect(find.text('Cancel Order'), findsOneWidget);
+  });
+
+  testWidgets('MyOrdersPage renders header and summary without overflow', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: MyOrdersPage(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Orders'), findsNWidgets(2)); // Header + Summary card
+    expect(find.text('Track my all orders'), findsOneWidget);
+    expect(find.text('Pending'), findsWidgets);
+    expect(find.text('Confirmed'), findsWidgets);
+    expect(find.text('On the Way'), findsWidgets);
+    expect(find.text('Delivered'), findsWidgets);
+    expect(find.text('Cancelled'), findsWidgets);
+    expect(find.text('search by order number'), findsOneWidget);
+    expect(find.text('All Status'), findsOneWidget);
+  });
+
+  testWidgets('OffersPage renders Feature Coming Soon UI and interactions', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: OffersPage(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Offers & Discounts'), findsOneWidget);
+    expect(find.text('FEATURE COMING SOON'), findsOneWidget);
+    expect(find.text('Exciting Offers Are On The Way! 🎉'), findsOneWidget);
+    expect(find.text('Upcoming Exclusive Benefits'), findsOneWidget);
+    expect(find.text('Seasonal Medicine Discounts'), findsOneWidget);
+    expect(find.text('Free Express Delivery Perks'), findsOneWidget);
+    expect(find.text('Prescription Upload Cashback'), findsOneWidget);
+    expect(find.text('Browse Available Medicines'), findsOneWidget);
+
+    // Tap the Notify Me button
+    final notifyBtn = find.text('Notify Me When Available');
+    expect(notifyBtn, findsOneWidget);
+    await tester.tap(notifyBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notification Enabled ✓'), findsOneWidget);
+  });
+
+  testWidgets('CartPage renders 3-zone fixed layout (top header, scrollable middle, fixed footer)', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: CartPage(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // 1. Zone 1 - Fixed Top Section
+    expect(find.textContaining('Shopping Cart ·'), findsOneWidget);
+    expect(find.text('Review your items and proceed to checkout'), findsOneWidget);
+
+    // 2. Zone 2 - Scrollable Middle Section (Cart Items)
+    expect(find.text('Sergel 20 mg'), findsOneWidget);
+    expect(find.text('Ace XR 30 mg'), findsOneWidget);
+    expect(find.text('Add More'), findsNWidgets(2));
+
+    // 3. Zone 3 - Fixed Bottom Section (Total, Delivery switcher, Checkout)
+    expect(find.text('Deliver to: '), findsNothing);
+    expect(find.text('Home Delivery'), findsOneWidget);
+    expect(find.text('Pickup'), findsOneWidget);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.text('Proceed to Checkout'), findsOneWidget);
+  });
+
+  test('truncateAtWordBoundary trims cleanly at word and comma boundaries', () {
+    // Example from user request: "111, Main Area, Sadar Upazila, Narayanganj" -> "111, Main Area, Sadar..."
+    expect(
+      truncateAtWordBoundary('111, Main Area, Sadar Upazila, Narayanganj', maxLength: 24),
+      '111, Main Area, Sadar...',
+    );
+
+    // Short strings remain untouched
+    expect(
+      truncateAtWordBoundary('Chasara, Fatullah', maxLength: 24),
+      'Chasara, Fatullah',
+    );
+
+    // Comma boundary cut
+    expect(
+      truncateAtWordBoundary('Chasara, Fatullah, Narayanganj, Dhaka', maxLength: 20),
+      'Chasara, Fatullah...',
+    );
   });
 }

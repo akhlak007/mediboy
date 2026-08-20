@@ -1,183 +1,209 @@
 import 'package:flutter/material.dart';
+
+import '../../features/orders/domain/models/order_model.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../../features/orders/domain/models/order_model.dart';
 
 class StatusStepper extends StatelessWidget {
   final OrderStatus currentStatus;
 
   const StatusStepper({super.key, required this.currentStatus});
 
+  static const _steps = [
+    (OrderStatus.pending, 'Pending', AppColors.statusPendingForeground),
+    (OrderStatus.confirmed, 'Confirmed', AppColors.statusConfirmedForeground),
+    (
+      OrderStatus.processing,
+      'Processing',
+      AppColors.statusProcessingForeground,
+    ),
+    (OrderStatus.packed, 'Packed', AppColors.statusPackedForeground),
+    (OrderStatus.shipped, 'Shipped', AppColors.statusShippedForeground),
+    (
+      OrderStatus.outForDelivery,
+      'Out for Delivery',
+      AppColors.statusOutForDeliveryForeground,
+    ),
+    (OrderStatus.delivered, 'Delivered', AppColors.statusDeliveredForeground),
+  ];
+
   int get _activeStepIndex {
-    switch (currentStatus) {
-      case OrderStatus.pending:
-        return 0;
-      case OrderStatus.confirmed:
-        return 1;
-      case OrderStatus.onTheWay:
-        return 2;
-      case OrderStatus.delivered:
-        return 3;
-      case OrderStatus.cancelled:
-        return -1; // Branch override
-      case OrderStatus.processing:
-        return 0;
-    }
+    if (currentStatus == OrderStatus.onTheWay) return 5;
+    if (currentStatus == OrderStatus.readyForPickup) return 3;
+    return _steps.indexWhere((step) => step.$1 == currentStatus);
   }
+
+  bool get _isTerminalException => const {
+    OrderStatus.cancelled,
+    OrderStatus.returned,
+    OrderStatus.refunded,
+  }.contains(currentStatus);
 
   @override
   Widget build(BuildContext context) {
-    if (currentStatus == OrderStatus.cancelled) {
-      return Container(
-        padding: const EdgeInsets.all(AppSpacing.spaceMd),
-        decoration: BoxDecoration(
-          color: AppColors.statusCancelledBg,
-          borderRadius: AppRadius.borderLg,
-          border: Border.all(
-            color: AppColors.statusCancelledForeground.withValues(alpha: 0.3),
-          ),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.cancel,
-              color: AppColors.statusCancelledForeground,
-              size: 24,
-            ),
-            const SizedBox(width: AppSpacing.spaceSm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Order Cancelled',
-                    style: AppTypography.h4.copyWith(
-                      color: AppColors.statusCancelledForeground,
-                    ),
-                  ),
-                  Text(
-                    'This order has been cancelled.',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    if (_isTerminalException) return _TerminalStatus(status: currentStatus);
 
-    final steps = [
-      {
-        'number': '1',
-        'label': 'Pending',
-        'colorBg': AppColors.statusPendingBg,
-        'colorFg': AppColors.statusPendingForeground,
-      },
-      {
-        'number': '2',
-        'label': 'Confirmed',
-        'colorBg': AppColors.statusConfirmedBg,
-        'colorFg': AppColors.statusConfirmedForeground,
-      },
-      {
-        'number': '3',
-        'label': 'On the Way',
-        'colorBg': AppColors.statusOnTheWayBg,
-        'colorFg': AppColors.statusOnTheWayForeground,
-      },
-      {
-        'number': '4',
-        'label': 'Delivered',
-        'colorBg': AppColors.statusDeliveredBg,
-        'colorFg': AppColors.statusDeliveredForeground,
-      },
-    ];
-
-    return Column(
-      children: [
-        Row(
-          children: List.generate(steps.length, (index) {
-            final isPassed = index <= _activeStepIndex;
-            final isCurrent = index == _activeStepIndex;
-            final step = steps[index];
-
-            final circleBg = isPassed
-                ? (step['colorBg'] as Color)
-                : AppColors.surfaceSecondary;
-            final circleFg = isPassed
-                ? (step['colorFg'] as Color)
-                : AppColors.textMuted;
-
-            return Expanded(
-              child: Row(
-                children: [
-                  // Step Circle
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: circleBg,
-                      shape: BoxShape.circle,
-                      border: isCurrent
-                          ? Border.all(color: circleFg, width: 2)
-                          : null,
-                    ),
-                    child: Center(
-                      child: isPassed && index < _activeStepIndex
-                          ? Icon(Icons.check, size: 18, color: circleFg)
-                          : Text(
-                              step['number'] as String,
-                              style: AppTypography.pillLabel.copyWith(
-                                color: circleFg,
-                                fontWeight: FontWeight.bold,
+    final activeIndex = _activeStepIndex.clamp(0, _steps.length - 1);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final contentWidth = constraints.maxWidth < 680
+            ? 680.0
+            : constraints.maxWidth;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: contentWidth,
+            child: Column(
+              children: [
+                Row(
+                  children: List.generate(_steps.length, (index) {
+                    final step = _steps[index];
+                    final completed = index < activeIndex;
+                    final active = index == activeIndex;
+                    final reached = index <= activeIndex;
+                    return Expanded(
+                      child: Row(
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 350),
+                            curve: Curves.easeOutCubic,
+                            width: active ? 38 : 32,
+                            height: active ? 38 : 32,
+                            decoration: BoxDecoration(
+                              color: reached
+                                  ? step.$3.withValues(alpha: 0.14)
+                                  : AppColors.surfaceSecondary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: reached ? step.$3 : AppColors.border,
+                                width: active ? 2.5 : 1.5,
                               ),
                             ),
-                    ),
-                  ),
-                  // Connecting Line (except last item)
-                  if (index < steps.length - 1)
-                    Expanded(
-                      child: Container(
-                        height: 3,
-                        color: index < _activeStepIndex
-                            ? AppColors.primary
-                            : AppColors.border,
+                            child: Icon(
+                              completed ? Icons.check_rounded : _icon(step.$1),
+                              size: 18,
+                              color: reached ? step.$3 : AppColors.textMuted,
+                            ),
+                          ),
+                          if (index < _steps.length - 1)
+                            Expanded(
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: completed ? 1 : 0),
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, value, _) => Stack(
+                                  children: [
+                                    Container(
+                                      height: 3,
+                                      color: AppColors.border,
+                                    ),
+                                    FractionallySizedBox(
+                                      widthFactor: value,
+                                      child: Container(
+                                        height: 3,
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: [
+                                              step.$3,
+                                              _steps[index + 1].$3,
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.spaceSm),
+                Row(
+                  children: List.generate(
+                    _steps.length,
+                    (index) => Expanded(
+                      child: Text(
+                        _steps[index].$2,
+                        textAlign: TextAlign.left,
+                        style: AppTypography.caption.copyWith(
+                          color: index <= activeIndex
+                              ? _steps[index].$3
+                              : AppColors.textMuted,
+                          fontWeight: index == activeIndex
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
                       ),
                     ),
-                ],
-              ),
-            );
-          }),
-        ),
-        const SizedBox(height: AppSpacing.spaceSm),
-        // Step Labels
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(steps.length, (index) {
-            final isPassed = index <= _activeStepIndex;
-            final step = steps[index];
-            final fg = isPassed
-                ? (step['colorFg'] as Color)
-                : AppColors.textMuted;
-
-            return Expanded(
-              child: Text(
-                step['label'] as String,
-                textAlign: TextAlign.center,
-                style: AppTypography.caption.copyWith(
-                  color: fg,
-                  fontWeight: isPassed ? FontWeight.w600 : FontWeight.w400,
-                  fontSize: 10,
+                  ),
                 ),
-              ),
-            );
-          }),
-        ),
-      ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  static IconData _icon(OrderStatus status) => switch (status) {
+    OrderStatus.pending => Icons.schedule_rounded,
+    OrderStatus.confirmed => Icons.verified_outlined,
+    OrderStatus.processing => Icons.autorenew_rounded,
+    OrderStatus.packed => Icons.inventory_2_outlined,
+    OrderStatus.shipped => Icons.local_shipping_outlined,
+    OrderStatus.outForDelivery ||
+    OrderStatus.onTheWay => Icons.delivery_dining_rounded,
+    OrderStatus.delivered => Icons.check_circle_outline_rounded,
+    _ => Icons.circle_outlined,
+  };
+}
+
+class _TerminalStatus extends StatelessWidget {
+  final OrderStatus status;
+
+  const _TerminalStatus({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground, icon) = switch (status) {
+      OrderStatus.cancelled => (
+        AppColors.statusCancelledBg,
+        AppColors.statusCancelledForeground,
+        Icons.cancel_outlined,
+      ),
+      OrderStatus.returned => (
+        AppColors.statusReturnedBg,
+        AppColors.statusReturnedForeground,
+        Icons.keyboard_return_rounded,
+      ),
+      _ => (
+        AppColors.statusRefundedBg,
+        AppColors.statusRefundedForeground,
+        Icons.currency_exchange_rounded,
+      ),
+    };
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 350),
+      padding: const EdgeInsets.all(AppSpacing.spaceMd),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: AppRadius.borderLg,
+        border: Border.all(color: foreground.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: foreground),
+          const SizedBox(width: AppSpacing.spaceSm),
+          Text(
+            'Order ${status.label}',
+            style: AppTypography.h4.copyWith(color: foreground),
+          ),
+        ],
+      ),
     );
   }
 }

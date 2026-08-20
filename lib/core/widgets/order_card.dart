@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../features/orders/domain/models/order_model.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/currency_formatter.dart';
+import 'status_pill.dart';
 
 class OrderCard extends StatelessWidget {
   final OrderModel order;
@@ -16,265 +21,385 @@ class OrderCard extends StatelessWidget {
     this.onOrderAgain,
   });
 
+  bool get _isCancellable => const {
+    OrderStatus.pending,
+    OrderStatus.confirmed,
+    OrderStatus.processing,
+  }.contains(order.status);
+
+  bool get _isPrepaid =>
+      order.paymentMethod != PaymentMethod.cashOnDelivery &&
+      order.paymentMethod != PaymentMethod.cash;
+
   @override
   Widget build(BuildContext context) {
-    final isCancellable =
-        order.status == OrderStatus.pending ||
-        order.status == OrderStatus.confirmed;
-    final isDelivered = order.status == OrderStatus.delivered;
+    final orderNumDisplay = order.orderNumber.startsWith('#')
+        ? order.orderNumber
+        : '#${order.orderNumber}';
+
+    final totalDisplay = order.grandTotal.truncateToDouble() == order.grandTotal
+        ? order.grandTotal.toStringAsFixed(0)
+        : order.grandTotal.toStringAsFixed(2);
 
     return Container(
+      padding: const EdgeInsets.all(AppSpacing.spaceLg),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppColors.border, width: 1.0),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x06000000),
+            color: Color.fromRGBO(15, 23, 42, 0.04),
+            offset: Offset(0, 2),
             blurRadius: 10,
-            offset: Offset(0, 4),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Row: Order ID & Status Pill
+          // Row 1: Order Number & Status Pill
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Order ID',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    order.orderNumber,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Order Number',
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      orderNumDisplay,
+                      style: AppTypography.h3.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              _buildStatusPill(order.status),
+              StatusPill.fromOrderStatus(order.status),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
-          // Date, Time & Item Count Row
+          // Row 2: Date & Items count
           Row(
             children: [
               const Icon(
                 Icons.calendar_today_outlined,
                 size: 13,
-                color: Color(0xFF64748B),
+                color: AppColors.textMuted,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  '${order.date} • ${order.time}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+              Container(
+                width: 22,
+                height: 22,
+                decoration: const BoxDecoration(
+                  color: AppColors.orderIconLavender,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.inventory_2_outlined,
+                  size: 13,
+                  color: AppColors.statusProcessingForeground,
+                ),
               ),
               const SizedBox(width: 6),
               Text(
-                '${order.date}  •  ${order.time}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF64748B),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const Spacer(),
-              const Icon(
-                Icons.inventory_2_outlined,
-                size: 16,
-                color: Color(0xFF64748B),
-              ),
-              const SizedBox(width: 4),
-              Text(
                 '${order.itemCount} ${order.itemCount == 1 ? 'Item' : 'Items'}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.spaceSm),
+          const Divider(color: AppColors.surfaceSecondary, height: 1, thickness: 1),
+          const SizedBox(height: AppSpacing.spaceSm),
 
-          // Details Grid (3 columns: Payment Method, Payment Status, Grand Total)
+          // Row 3: 4 Columns (Payment Method, Payment Status, Prepaid, Grand Total)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Column 1: Payment Method
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Payment Method',
-                      style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-                    ),
-                    const SizedBox(height: 4),
-                    _buildPaymentMethodLogo(order.paymentMethod),
-                  ],
+                flex: 3,
+                child: _DetailColumn(
+                  label: 'Payment Method',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 20,
+                        height: 20,
+                        decoration: const BoxDecoration(
+                          color: AppColors.surfaceSecondary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.payments_outlined,
+                          size: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          order.paymentMethod.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-
-              // Column 2: Payment Status
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Payment Status',
-                      style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                flex: 2,
+                child: _DetailColumn(
+                  label: 'Payment Status',
+                  child: Text(
+                    order.paymentStatus.label,
+                    style: AppTypography.caption.copyWith(
+                      color: _paymentStatusColor(order.paymentStatus),
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 4),
-                    _buildPaymentStatusBadge(order.paymentStatus),
-                  ],
+                  ),
                 ),
               ),
-
-              // Column 3: Grand Total
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const Text(
-                    'Grand Total',
-                    style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+              Expanded(
+                flex: 2,
+                child: _DetailColumn(
+                  label: 'Prepaid',
+                  child: _PrepaidBadge(isPrepaid: _isPrepaid),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: _DetailColumn(
+                  label: 'Grand Total',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 18,
+                        height: 18,
+                        decoration: const BoxDecoration(
+                          color: AppColors.statusConfirmedForeground,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: const Text(
+                          '৳',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          totalDisplay,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    CurrencyFormatter.format(order.grandTotal),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.spaceLg),
 
-          // Action Buttons Row
+          // Row 4: Action Buttons
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  onTap: onViewDetails,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(
-                          Icons.remove_red_eye_outlined,
-                          size: 15,
-                          color: Color(0xFF2563EB),
+                child: Material(
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.borderSm,
+                  child: InkWell(
+                    onTap: onViewDetails,
+                    borderRadius: AppRadius.borderSm,
+                    child: Container(
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        borderRadius: AppRadius.borderSm,
+                        border: Border.all(
+                          color: AppColors.statusConfirmedForeground.withValues(alpha: 0.35),
+                          width: 1.2,
                         ),
-                        SizedBox(width: 4),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.statusConfirmedForeground.withValues(alpha: 0.06),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.remove_red_eye_rounded,
+                            size: 16,
+                            color: AppColors.statusConfirmedForeground,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
                             child: Text(
                               'View Details',
-                              style: TextStyle(
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.button.copyWith(
+                                color: AppColors.statusConfirmedForeground,
                                 fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF2563EB),
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-
-              if (isCancellable && onCancelOrder != null) ...[
-                const SizedBox(width: 8),
+              if (_isCancellable && onCancelOrder != null) ...[
+                const SizedBox(width: AppSpacing.spaceSm),
                 Expanded(
-                  child: GestureDetector(
-                    onTap: onCancelOrder,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          Icon(
-                            Icons.delete_outline_rounded,
-                            size: 15,
-                            color: Color(0xFFEF4444),
+                  child: Material(
+                    color: AppColors.surface,
+                    borderRadius: AppRadius.borderSm,
+                    child: InkWell(
+                      onTap: onCancelOrder,
+                      borderRadius: AppRadius.borderSm,
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: AppRadius.borderSm,
+                          border: Border.all(
+                            color: AppColors.statusCancelledForeground.withValues(alpha: 0.35),
+                            width: 1.2,
                           ),
-                          SizedBox(width: 4),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.statusCancelledForeground.withValues(alpha: 0.06),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                              color: AppColors.statusCancelledForeground,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
                               child: Text(
                                 'Cancel Order',
-                                style: TextStyle(
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.button.copyWith(
+                                  color: AppColors.statusCancelledForeground,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFFEF4444),
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ] else if (isDelivered || onOrderAgain != null) ...[
-                const SizedBox(width: 8),
+              ] else if (order.status == OrderStatus.delivered && onOrderAgain != null) ...[
+                const SizedBox(width: AppSpacing.spaceSm),
                 Expanded(
-                  child: GestureDetector(
-                    onTap: onOrderAgain ?? onViewDetails,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          Icon(
-                            Icons.autorenew_rounded,
-                            size: 15,
-                            color: Color(0xFF2563EB),
+                  child: Material(
+                    color: AppColors.surface,
+                    borderRadius: AppRadius.borderSm,
+                    child: InkWell(
+                      onTap: onOrderAgain,
+                      borderRadius: AppRadius.borderSm,
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: AppRadius.borderSm,
+                          border: Border.all(
+                            color: AppColors.statusDeliveredForeground.withValues(alpha: 0.35),
+                            width: 1.2,
                           ),
-                          SizedBox(width: 4),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.statusDeliveredForeground.withValues(alpha: 0.06),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.replay_rounded,
+                              size: 16,
+                              color: AppColors.statusDeliveredForeground,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
                               child: Text(
                                 'Order Again',
-                                style: TextStyle(
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.button.copyWith(
+                                  color: AppColors.statusDeliveredForeground,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF2563EB),
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -286,173 +411,68 @@ class OrderCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildStatusPill(OrderStatus status) {
-    Color bg;
-    Color fg;
-    Color dotColor;
-    String text;
+Color _paymentStatusColor(PaymentStatus status) => switch (status) {
+  PaymentStatus.paid => AppColors.payPaidForeground,
+  PaymentStatus.pending => AppColors.statusConfirmedForeground,
+  PaymentStatus.partial => AppColors.payPartialForeground,
+  PaymentStatus.failed => AppColors.payFailedForeground,
+  PaymentStatus.cancelled => AppColors.payCancelledForeground,
+  _ => AppColors.textSecondary,
+};
 
-    switch (status) {
-      case OrderStatus.confirmed:
-        bg = const Color(0xFFDCFCE7);
-        fg = const Color(0xFF16A34A);
-        dotColor = const Color(0xFF16A34A);
-        text = 'Confirmed';
-        break;
-      case OrderStatus.onTheWay:
-        bg = const Color(0xFFFFEDD5);
-        fg = const Color(0xFFEA580C);
-        dotColor = const Color(0xFFEA580C);
-        text = 'On The Way';
-        break;
-      case OrderStatus.delivered:
-        bg = const Color(0xFFDCFCE7);
-        fg = const Color(0xFF16A34A);
-        dotColor = const Color(0xFF16A34A);
-        text = 'Delivered';
-        break;
-      case OrderStatus.cancelled:
-        bg = const Color(0xFFFEE2E2);
-        fg = const Color(0xFFEF4444);
-        dotColor = const Color(0xFFEF4444);
-        text = 'Cancelled';
-        break;
-      case OrderStatus.pending:
-      default:
-        bg = const Color(0xFFFFF0DB);
-        fg = const Color(0xFFD97706);
-        dotColor = const Color(0xFFD97706);
-        text = 'Pending';
-        break;
-    }
+class _DetailColumn extends StatelessWidget {
+  final String label;
+  final Widget child;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: fg,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  const _DetailColumn({required this.label, required this.child});
 
-  Widget _buildPaymentMethodLogo(PaymentMethod method) {
-    IconData iconData;
-    Color iconColor;
-    String name = method.label;
-
-    switch (method) {
-      case PaymentMethod.bKash:
-        iconData = Icons.account_balance_wallet_rounded;
-        iconColor = const Color(0xFFE2136E);
-        break;
-      case PaymentMethod.nagad:
-        iconData = Icons.bolt_rounded;
-        iconColor = const Color(0xFFF7931E);
-        break;
-      case PaymentMethod.rocket:
-        iconData = Icons.rocket_launch_rounded;
-        iconColor = const Color(0xFF8C3494);
-        break;
-      case PaymentMethod.cashOnDelivery:
-        iconData = Icons.payments_outlined;
-        iconColor = const Color(0xFFEA580C);
-        break;
-      case PaymentMethod.prepaid:
-        iconData = Icons.credit_card_rounded;
-        iconColor = const Color(0xFF2563EB);
-        break;
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(iconData, size: 16, color: iconColor),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            name,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A),
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: AppTypography.caption.copyWith(
+          color: AppColors.textMuted,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w500,
         ),
-      ],
-    );
-  }
-
-  Widget _buildPaymentStatusBadge(PaymentStatus status) {
-    Color bg;
-    Color fg;
-    IconData icon;
-    String label;
-
-    switch (status) {
-      case PaymentStatus.paid:
-        bg = const Color(0xFFDCFCE7);
-        fg = const Color(0xFF16A34A);
-        icon = Icons.check_circle_rounded;
-        label = 'Paid';
-        break;
-      case PaymentStatus.failed:
-        bg = const Color(0xFFFEE2E2);
-        fg = const Color(0xFFEF4444);
-        icon = Icons.cancel_rounded;
-        label = 'Failed';
-        break;
-      case PaymentStatus.pending:
-      default:
-        bg = const Color(0xFFFEF3C7);
-        fg = const Color(0xFFD97706);
-        icon = Icons.access_time_rounded;
-        label = 'Pending';
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: fg,
-            ),
-          ),
-        ],
+      const SizedBox(height: 4),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: child,
       ),
-    );
-  }
+    ],
+  );
+}
+
+class _PrepaidBadge extends StatelessWidget {
+  final bool isPrepaid;
+
+  const _PrepaidBadge({required this.isPrepaid});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: isPrepaid
+          ? AppColors.statusDeliveredBg
+          : AppColors.surfaceSecondary,
+      borderRadius: AppRadius.borderFull,
+    ),
+    child: Text(
+      isPrepaid ? 'Yes' : 'No',
+      style: AppTypography.caption.copyWith(
+        color: isPrepaid
+            ? AppColors.statusDeliveredForeground
+            : AppColors.textSecondary,
+        fontWeight: FontWeight.w700,
+        fontSize: 11,
+      ),
+    ),
+  );
 }

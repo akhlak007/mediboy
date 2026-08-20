@@ -4,32 +4,46 @@ import '../../../product/domain/models/product_model.dart';
 enum OrderStatus {
   pending('Pending'),
   confirmed('Confirmed'),
-  onTheWay('On the Way'),
+  processing('Processing'),
+  packed('Packed'),
+  readyForPickup('Ready for Pickup'),
+  shipped('Shipped'),
+  outForDelivery('Out for Delivery'),
   delivered('Delivered'),
   cancelled('Cancelled'),
-  processing('Processing');
+  returned('Returned'),
+  refunded('Refunded'),
+  // Retained for compatibility with previously stored local orders.
+  onTheWay('Out for Delivery');
 
   final String label;
   const OrderStatus(this.label);
 }
 
 enum PaymentStatus {
-  paid('Paid'),
-  partial('Partial'),
   pending('Pending'),
+  partial('Partial Paid'),
+  paid('Paid'),
   failed('Failed'),
-  cancelled('Cancelled'),
-  refunded('Refunded');
+  refunded('Refunded'),
+  chargeback('Chargeback'),
+  // Retained for compatibility with cancelled local orders.
+  cancelled('Cancelled');
 
   final String label;
   const PaymentStatus(this.label);
 }
 
 enum PaymentMethod {
-  bKash('bKash'),
   cashOnDelivery('Cash on Delivery'),
+  cash('Cash'),
+  online('Online Payment'),
+  bKash('bKash'),
   nagad('Nagad'),
   rocket('Rocket'),
+  bankTransfer('Bank Transfer'),
+  cardPayment('Card Payment'),
+  // Retained for compatibility with the existing checkout flow.
   prepaid('Prepaid');
 
   final String label;
@@ -60,6 +74,9 @@ class OrderModel {
   final double grandTotal;
   final PharmacyModel pharmacy;
   final List<OrderItemModel> items;
+  final String customerName;
+  final String deliveryAddress;
+  final String assignedDeliveryPerson;
 
   const OrderModel({
     required this.orderNumber,
@@ -71,6 +88,9 @@ class OrderModel {
     required this.grandTotal,
     required this.pharmacy,
     required this.items,
+    this.customerName = 'Mediboy Customer',
+    this.deliveryAddress = 'Chasara, Narayanganj',
+    this.assignedDeliveryPerson = 'Not assigned',
   });
 
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);

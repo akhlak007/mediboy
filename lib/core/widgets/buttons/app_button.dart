@@ -45,9 +45,13 @@ class AppButton extends StatelessWidget {
           Icon(icon, size: 18, color: _getTextColor()),
           const SizedBox(width: AppSpacing.spaceSm),
         ],
-        Text(
-          label,
-          style: AppTypography.button.copyWith(color: _getTextColor()),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.button.copyWith(color: _getTextColor()),
+          ),
         ),
       ],
     );

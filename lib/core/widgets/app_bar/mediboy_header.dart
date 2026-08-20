@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../../utils/text_utils.dart';
 import '../search/search_suggestion_bar.dart';
 
 class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
@@ -37,6 +38,12 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth > 768;
+
+    // Truncate at natural word boundary (approx 22-25 chars)
+    final formattedLocation = truncateAtWordBoundary(
+      activeLocationText,
+      maxLength: 24,
+    );
 
     if (isDesktop) {
       return Container(
@@ -79,45 +86,53 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
               // Deliver To Location dropdown
               GestureDetector(
                 onTap: onChangeLocationTap,
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      color: Color(0xFF64748B),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 6),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              'Deliver To $userName',
-                              style: const TextStyle(
-                                fontSize: 12,
+                child: Tooltip(
+                  message: activeLocationText,
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        color: Color(0xFF64748B),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 6),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Deliver To $userName',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 16,
                                 color: Color(0xFF64748B),
                               ),
-                            ),
-                            const Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 16,
-                              color: Color(0xFF64748B),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          activeLocationText,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 180),
+                            child: Text(
+                              formattedLocation,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 28),
@@ -291,47 +306,69 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
         children: [
           Row(
             children: [
+              // Fixed Icon
               _HeaderIcon(
                 icon: Icons.location_on_outlined,
                 onTap: onChangeLocationTap,
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 8),
+
+              // Flexible truncating location text (max 60% of header row)
               Expanded(
-                child: GestureDetector(
-                  onTap: onChangeLocationTap,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        activeLocationText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.h4.copyWith(
-                          color: Colors.white,
-                          fontSize: 15,
-                        ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: screenWidth * 0.60,
+                  ),
+                  child: GestureDetector(
+                    onTap: onChangeLocationTap,
+                    child: Tooltip(
+                      message: activeLocationText,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            formattedLocation,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.h4.copyWith(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Change Location',
+                            style: AppTypography.caption.copyWith(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        'Change Location',
-                        style: AppTypography.caption.copyWith(
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(width: 12),
+
+              // Fixed Action/Icons section on Right
               if (isAuthenticated) ...[
-                _HeaderIcon(
-                  icon: Icons.notifications_none_rounded,
-                  onTap: onNotificationTap,
-                  badge: 3,
-                ),
-                const SizedBox(width: 8),
-                _HeaderIcon(
-                  icon: Icons.shopping_cart_outlined,
-                  onTap: onCartTap,
-                  badge: cartItemCount,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _HeaderIcon(
+                      icon: Icons.notifications_none_rounded,
+                      onTap: onNotificationTap,
+                      badge: 3,
+                    ),
+                    const SizedBox(width: 8),
+                    _HeaderIcon(
+                      icon: Icons.shopping_cart_outlined,
+                      onTap: onCartTap,
+                      badge: cartItemCount,
+                    ),
+                  ],
                 ),
               ] else
                 OutlinedButton.icon(

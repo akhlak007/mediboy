@@ -22,11 +22,11 @@ This document is the **Single Source of Truth** for the Mediboy Flutter applicat
 
 | Status Token | Background Tint (`bg`) | Text & Icon (`foreground`) | Usage |
 | :--- | :--- | :--- | :--- |
-| `statusPending` | `#FEF3C7` (Amber 100) | `#D97706` (Amber 700) | Order pending approval/processing |
-| `statusConfirmed` | `#DBEAFE` (Blue 100) | `#2563EB` (Blue 600) | Order confirmed by pharmacy |
-| `statusOnTheWay` | `#E0E7FF` (Indigo 100) | `#4F46E5` (Indigo 600) | Order out for delivery (45 min ETA) |
-| `statusDelivered` | `#D1FAE5` (Emerald 100)| `#059669` (Emerald 600)| Order successfully delivered |
-| `statusCancelled` | `#FEE2E2` (Red 100) | `#DC2626` (Red 600) | Order cancelled |
+| `statusPending` | `#FFF3E0` | `#F5A623` | Order pending approval/processing |
+| `statusConfirmed` | `#E3F2FD` | `#2D6CDF` | Order confirmed by pharmacy |
+| `statusOnTheWay` | `#F3E8FF` | `#9B59F6` | Order out for delivery (45 min ETA) |
+| `statusDelivered` | `#E8F8F0` | `#2ECC71` | Order successfully delivered |
+| `statusCancelled` | `#FDECEA` | `#E74C3C` | Order cancelled |
 | `statusProcessing` | `#F3E8FF` (Purple 100) | `#9333EA` (Purple 600) | Prescriptions under review |
 
 ### 1.3 Payment Status Tokens

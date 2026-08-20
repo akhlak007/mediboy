@@ -7,6 +7,8 @@ abstract class OrderRepository {
   });
   Future<OrderModel?> getOrderByNumber(String orderNumber);
   Future<void> cancelOrder(String orderNumber);
+  Future<void> updateOrderStatus(String orderNumber, OrderStatus status);
+  Future<void> issueRefund(String orderNumber);
   Future<OrderModel> createOrder({
     required List<OrderItemModel> items,
     required PaymentMethod paymentMethod,
