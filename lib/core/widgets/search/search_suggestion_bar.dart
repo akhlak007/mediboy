@@ -136,10 +136,9 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
             final calculatedHeight = screenHeight -
                 (searchOffset.dy + currentRenderBox.size.height + 8) -
                 keyboardHeight -
-                90; // Accounts for bottom navigation bar height + a visual gap
-            if (calculatedHeight > 240) {
-              maxHeight = calculatedHeight;
-            }
+                150; // Increased offset to guarantee a visible gap above bottom nav
+            
+            maxHeight = calculatedHeight.clamp(120.0, 800.0);
           } catch (_) {}
         }
 
