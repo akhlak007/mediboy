@@ -208,13 +208,6 @@ class _HowToBanner extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const AppImage(
-                  imageUrl: 'assets/images/mascot.png',
-                  width: 53,
-                  height: 66,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
