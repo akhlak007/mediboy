@@ -264,14 +264,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
               const SizedBox(height: AppSpacing.spaceXl),
 
               // Description
-              Text('Product Description', style: AppTypography.h3),
-              const SizedBox(height: AppSpacing.spaceSm),
-              Text(
-                product.description,
-                style: AppTypography.bodyLarge.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
+              ProductDescriptionSection(description: product.description),
               const SizedBox(height: AppSpacing.spaceXl),
 
               // Disclaimer Block
@@ -355,6 +348,57 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             child: Text(
               text,
               style: AppTypography.bodySmall.copyWith(color: AppColors.primary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ProductDescriptionSection extends StatelessWidget {
+  final String description;
+
+  const ProductDescriptionSection({super.key, required this.description});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.spaceLg),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.borderLg,
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppElevation.elevationLow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: const BoxDecoration(
+                  color: AppColors.primaryLight,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.description_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.spaceMd),
+              Text('Product Description', style: AppTypography.h3),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          Text(
+            description,
+            style: AppTypography.bodyLarge.copyWith(
+              color: AppColors.textSecondary,
+              fontFamily: 'Times New Roman',
             ),
           ),
         ],

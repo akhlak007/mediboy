@@ -32,7 +32,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final authState = ref.watch(authStateProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Log-In')),
+      appBar: AppBar(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.spaceLg),
         child: Column(
@@ -47,7 +47,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.local_pharmacy_rounded,
+                  Icons.person_outline,
                   size: 56,
                   color: AppColors.primary,
                 ),
@@ -55,7 +55,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
             const SizedBox(height: AppSpacing.spaceLg),
             Text(
-              'Welcome Back to Mediboy',
+              'Welcome Back',
               style: AppTypography.h2,
               textAlign: TextAlign.center,
             ),

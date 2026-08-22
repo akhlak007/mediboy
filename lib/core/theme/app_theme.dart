@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'app_spacing.dart';
 
@@ -9,6 +10,9 @@ class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
+      textTheme: GoogleFonts.interTextTheme().apply(
+        fontFamilyFallback: const ['SF Pro Display', 'sans-serif'],
+      ),
       scaffoldBackgroundColor: AppColors.background,
       primaryColor: AppColors.primary,
       canvasColor: AppColors.surface,
@@ -46,18 +50,18 @@ class AppTheme {
           surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
         ),
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: Colors.white),
-        titleTextStyle: TextStyle(
+        iconTheme: const IconThemeData(color: Colors.white),
+        titleTextStyle: GoogleFonts.inter(
           color: Colors.white,
           fontSize: 18,
           fontWeight: FontWeight.w700,
-        ),
+        ).copyWith(fontFamilyFallback: const ['SF Pro Display', 'sans-serif']),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

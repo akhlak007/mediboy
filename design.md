@@ -61,7 +61,7 @@ This document is the **Single Source of Truth** for the Mediboy Flutter applicat
 
 ## 2. Typography Scale
 
-Font Family: **Inter / Roboto** (System fallback font with full support for currency `৳`).
+Font Family: **Inter / SF Pro Display / Sans Serif** (with full support for currency `৳`).
 
 | Style Token | Size (sp) | Weight | Line Height | Letter Spacing | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |

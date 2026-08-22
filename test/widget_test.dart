@@ -2,19 +2,116 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mediboy/core/theme/app_colors.dart';
+import 'package:mediboy/core/theme/app_spacing.dart';
 import 'package:mediboy/core/widgets/order_card.dart';
 import 'package:mediboy/core/widgets/status_pill.dart';
 import 'package:mediboy/core/widgets/status_stepper.dart';
 import 'package:mediboy/core/utils/text_utils.dart';
 import 'package:mediboy/features/cart/presentation/cart_page.dart';
+import 'package:mediboy/features/auth/presentation/login_page.dart';
+import 'package:mediboy/features/auth/presentation/register_page.dart';
 import 'package:mediboy/features/offers/presentation/offers_page.dart';
 import 'package:mediboy/features/orders/domain/models/order_model.dart';
 import 'package:mediboy/features/orders/presentation/my_orders_page.dart';
 import 'package:mediboy/features/pharmacy/domain/models/pharmacy_model.dart';
 import 'package:mediboy/features/product/domain/models/product_model.dart';
+import 'package:mediboy/features/product/presentation/product_detail_page.dart';
 import 'package:mediboy/core/widgets/loading_skeleton.dart';
 
 void main() {
+  testWidgets(
+    'LoginPage renders a centered account hero with a titleless AppBar',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(home: LoginPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<AppBar>(find.byType(AppBar)).title, isNull);
+      expect(find.byIcon(Icons.person_outline), findsOneWidget);
+      expect(find.byIcon(Icons.local_pharmacy_rounded), findsNothing);
+      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(
+        find.text('Log in to manage orders, wallet & prescriptions'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'RegisterPage renders a centered account hero with a titleless AppBar',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(home: RegisterPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<AppBar>(find.byType(AppBar)).title, isNull);
+      expect(find.byIcon(Icons.person_add_outlined), findsOneWidget);
+      expect(find.text('Create Account'), findsNWidgets(2));
+      expect(
+        find.text('Order medicines & healthcare supplies in 45 minutes.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'ProductDescriptionSection preserves source text with local serif styling',
+    (WidgetTester tester) async {
+      const description =
+          'Take after a meal.\nKeep the original order and formatting exactly.';
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ProductDescriptionSection(description: description),
+          ),
+        ),
+      );
+
+      expect(find.text(description), findsOneWidget);
+      expect(find.text('Product Description'), findsOneWidget);
+      expect(find.text('Product Overview'), findsNothing);
+      expect(find.text('How to Use'), findsNothing);
+      final descriptionIcon = tester.widget<Icon>(
+        find.byIcon(Icons.description_outlined),
+      );
+      expect(descriptionIcon.size, 18);
+      expect(descriptionIcon.color, AppColors.primary);
+      final iconContainer = tester.widget<Container>(
+        find.ancestor(
+          of: find.byIcon(Icons.description_outlined),
+          matching: find.byType(Container),
+        ).first,
+      );
+      expect(iconContainer.constraints?.minWidth, 32);
+      expect(iconContainer.constraints?.minHeight, 32);
+      final iconDecoration = iconContainer.decoration as BoxDecoration;
+      expect(iconDecoration.color, AppColors.primaryLight);
+      expect(iconDecoration.shape, BoxShape.circle);
+      final descriptionText = tester.widget<Text>(find.text(description));
+      expect(descriptionText.style?.fontFamily, 'Times New Roman');
+      final titleText = tester.widget<Text>(find.text('Product Description'));
+      expect(titleText.style?.fontFamily, isNot('Times New Roman'));
+      final card = tester.widget<Container>(
+        find.ancestor(
+          of: find.text('Product Description'),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(card.padding, const EdgeInsets.all(AppSpacing.spaceLg));
+      final cardDecoration = card.decoration as BoxDecoration;
+      expect(cardDecoration.color, AppColors.surface);
+      expect(cardDecoration.borderRadius, AppRadius.borderLg);
+      expect(cardDecoration.boxShadow, AppElevation.elevationLow);
+    },
+  );
+
   test('Design system color tokens consistency', () {
     expect(AppColors.primary.toARGB32(), 0xFF001B50);
     expect(AppColors.statusPendingForeground.toARGB32(), 0xFFF5A623);

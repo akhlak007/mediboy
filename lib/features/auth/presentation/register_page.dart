@@ -36,20 +36,41 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     final authState = ref.watch(authStateProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+      appBar: AppBar(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.spaceLg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Join Mediboy', style: AppTypography.h2),
+            const SizedBox(height: AppSpacing.spaceXl),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.spaceLg),
+                decoration: const BoxDecoration(
+                  color: AppColors.primaryLight,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.person_add_outlined,
+                  size: 56,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.spaceLg),
+            Text(
+              'Create Account',
+              style: AppTypography.h2,
+              textAlign: TextAlign.center,
+            ),
             Text(
               'Order medicines & healthcare supplies in 45 minutes.',
               style: AppTypography.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
               ),
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: AppSpacing.spaceXl),
+            const SizedBox(height: AppSpacing.spaceXxl),
 
             Row(
               children: [

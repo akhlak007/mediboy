@@ -72,7 +72,6 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                   const Text(
                     'MEDIBOY',
                     style: TextStyle(
-                      fontFamily: 'Roboto',
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
                       color: Color(0xFF333082),
