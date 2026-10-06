@@ -429,14 +429,14 @@ class _HeaderIcon extends StatelessWidget {
               constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
               padding: const EdgeInsets.symmetric(horizontal: 4),
               decoration: const BoxDecoration(
-                color: Color(0xFFE11D48),
+                color: AppColors.surface,
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
               child: Text(
                 badge > 9 ? '9+' : '$badge',
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppColors.primary,
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
                 ),

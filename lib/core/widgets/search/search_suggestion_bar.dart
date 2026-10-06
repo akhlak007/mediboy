@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,20 @@ class SearchSuggestionBar extends ConsumerStatefulWidget {
 }
 
 class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
+  static const List<String> _hintKeywords = [
+    'Doctor',
+    'Napa',
+    'Baby Care',
+    'Vitamins',
+    'Diabetes',
+    'Sanitary Pad',
+    'Healthcare',
+    'Medicine',
+    'Insulin',
+    'Supplements',
+    'First Aid',
+  ];
+
   late final TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
   final LayerLink _layerLink = LayerLink();
@@ -36,16 +51,30 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
   List<ProductModel> _suggestions = [];
   bool _isLoading = false;
 
+  Timer? _hintTimer;
+  final ValueNotifier<int> _hintIndex = ValueNotifier<int>(0);
+
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialQuery);
     _focusNode.addListener(_onFocusChanged);
     _controller.addListener(_onQueryChanged);
+    _startHintAnimation();
+  }
+
+  void _startHintAnimation() {
+    _hintTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (mounted && !_focusNode.hasFocus && _controller.text.isEmpty) {
+        _hintIndex.value = (_hintIndex.value + 1) % _hintKeywords.length;
+      }
+    });
   }
 
   @override
   void dispose() {
+    _hintTimer?.cancel();
+    _hintIndex.dispose();
     _hideOverlay();
     _focusNode.removeListener(_onFocusChanged);
     _controller.removeListener(_onQueryChanged);
@@ -55,6 +84,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
   }
 
   void _onFocusChanged() {
+    setState(() {});
     if (_focusNode.hasFocus) {
       if (_controller.text.trim().isNotEmpty) {
         _fetchSuggestions(_controller.text);
@@ -117,7 +147,8 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
 
     final overlay = Overlay.of(context);
     final renderBox = context.findRenderObject() as RenderBox?;
-    final targetWidth = renderBox?.size.width ??
+    final targetWidth =
+        renderBox?.size.width ??
         (widget.width != double.infinity
             ? widget.width
             : MediaQuery.sizeOf(context).width - 32);
@@ -133,11 +164,12 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
             final searchOffset = currentRenderBox.localToGlobal(Offset.zero);
             final screenHeight = MediaQuery.sizeOf(context).height;
             final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
-            final calculatedHeight = screenHeight -
+            final calculatedHeight =
+                screenHeight -
                 (searchOffset.dy + currentRenderBox.size.height + 8) -
                 keyboardHeight -
-                150; // Increased offset to guarantee a visible gap above bottom nav
-            
+                150;
+
             maxHeight = calculatedHeight.clamp(120.0, 800.0);
           } catch (_) {}
         }
@@ -303,79 +335,135 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
         height: 44,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: _focusNode.hasFocus
-                ? const Color(0xFF3B389E)
-                : const Color(0xFFD1D5DB),
-            width: 1.5,
+                ? AppColors.primary
+                : const Color(0xFFE2E8F0),
+            width: 1.2,
           ),
           boxShadow: [
             if (_focusNode.hasFocus)
-              const BoxShadow(
-                color: Color(0x263B389E),
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.08),
                 blurRadius: 6,
-                offset: Offset(0, 2),
+                offset: const Offset(0, 2),
+              )
+            else
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 4,
+                offset: const Offset(0, 1),
               ),
           ],
         ),
         child: Row(
           children: [
-            // White search surface with a navy brand icon.
-            Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(6),
-                  bottomLeft: Radius.circular(6),
-                ),
-              ),
-              child: const Icon(
+            // Outlined Search Icon on Left
+            const Padding(
+              padding: EdgeInsets.only(left: 12, right: 8),
+              child: Icon(
                 Icons.search_rounded,
-                color: AppColors.primary,
-                size: 20,
+                color: Color(0xFF64748B),
+                size: 22,
               ),
             ),
-            const SizedBox(width: 12),
 
-            // Input Field
+            // Center Input / Rotating Hint Area
             Expanded(
-              child: TextField(
-                controller: _controller,
-                focusNode: _focusNode,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF1E293B),
-                  fontWeight: FontWeight.w400,
-                ),
-                decoration: const InputDecoration(
-                  hintText: 'search medicine, healthcare, personal care',
-                  hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                  filled: true,
-                  fillColor: Colors.white,
-                  hoverColor: Colors.transparent,
-                  focusColor: Colors.transparent,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(vertical: 10),
-                  isDense: true,
-                ),
-                onSubmitted: (value) {
-                  _hideOverlay();
-                  if (widget.onSearchSubmitted != null) {
-                    widget.onSearchSubmitted!(value);
-                  } else {
-                    context.pushNamed(RouteNames.search);
-                  }
-                },
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  // Animated Rotating Hint Text (Arogga style)
+                  if (_controller.text.isEmpty)
+                    Positioned.fill(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: IgnorePointer(
+                          child: ClipRect(
+                            child: ValueListenableBuilder<int>(
+                              valueListenable: _hintIndex,
+                              builder: (context, index, _) => AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 600),
+                                switchInCurve: Curves.easeInOutCubic,
+                                switchOutCurve: Curves.easeInOutCubic,
+                                layoutBuilder:
+                                    (currentChild, previousChildren) {
+                                      return Stack(
+                                        alignment: Alignment.centerLeft,
+                                        children: <Widget>[
+                                          ...previousChildren,
+                                          if (currentChild != null)
+                                            currentChild,
+                                        ],
+                                      );
+                                    },
+                                transitionBuilder: (child, animation) {
+                                  final isIncoming =
+                                      child.key == ValueKey<int>(index);
+                                  final slide = Tween<Offset>(
+                                    begin: Offset(0, isIncoming ? 1 : -1),
+                                    end: Offset.zero,
+                                  ).animate(animation);
+
+                                  return SlideTransition(
+                                    position: slide,
+                                    child: child,
+                                  );
+                                },
+                                child: Text(
+                                  'Search "${_hintKeywords[index]}"',
+                                  key: ValueKey<int>(index),
+                                  style: const TextStyle(
+                                    color: Color(0xFF64748B),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  // Actual Text Input
+                  TextField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF1E293B),
+                      fontWeight: FontWeight.w400,
+                    ),
+                    decoration: const InputDecoration(
+                      filled: true,
+                      fillColor: Colors.transparent,
+                      hoverColor: Colors.transparent,
+                      focusColor: Colors.transparent,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 10),
+                      isDense: true,
+                    ),
+                    onSubmitted: (value) {
+                      _hideOverlay();
+                      if (widget.onSearchSubmitted != null) {
+                        widget.onSearchSubmitted!(value);
+                      } else {
+                        context.pushNamed(RouteNames.search);
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
 
-            // Clear Button 'X'
+            // Right side: Close 'X' button or Vertical Divider + Mic Icon
             if (_controller.text.isNotEmpty)
               IconButton(
                 onPressed: () {
@@ -391,9 +479,27 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
                   color: Color(0xFF94A3B8),
                 ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              )
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 1,
+                    height: 18,
+                    color: const Color(0xFFE2E8F0),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Icon(
+                      Icons.mic_none_rounded,
+                      size: 20,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
               ),
-            const SizedBox(width: 6),
           ],
         ),
       ),
