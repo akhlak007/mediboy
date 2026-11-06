@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1673,7 +1672,7 @@ class _DeliveryServiceTypeCard extends StatelessWidget {
       borderColor = selectedGreen;
       iconColor = Colors.white;
       titleColor = Colors.white;
-      timeColor = Colors.white.withOpacity(0.9);
+      timeColor = Colors.white.withValues(alpha: 0.9);
       feeColor = Colors.white;
     } else {
       bgColor = AppColors.surface;

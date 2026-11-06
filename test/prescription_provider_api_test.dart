@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediboy/core/network/api_client.dart';
@@ -142,6 +145,112 @@ void main() {
     expect(container.read(prescriptionProvider).selectedValues, ['doctor-rx.jpg']);
     container.read(prescriptionProvider.notifier).clearSelection();
     expect(container.read(prescriptionProvider).selectedValues, isEmpty);
+  });
+
+  test('upload routes to upload() when isCheckout is false (API #34)', () async {
+    final service = _FakePrescriptionApiService();
+    final container = ProviderContainer(
+      overrides: [
+        liveApiEnabledProvider.overrideWithValue(true),
+        prescriptionApiServiceProvider.overrideWithValue(service),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final success = await container
+        .read(prescriptionProvider.notifier)
+        .upload(const [r'C:\files\doctor-rx.jpg'], select: true, isCheckout: false);
+
+    expect(success, isTrue);
+    expect(service.uploadCalls, 1);
+    expect(service.uploadAndSelectCalls, 0);
+  });
+
+  test('upload routes to uploadAndSelect() when isCheckout is true (API #38)', () async {
+    final service = _FakePrescriptionApiService();
+    final container = ProviderContainer(
+      overrides: [
+        liveApiEnabledProvider.overrideWithValue(true),
+        prescriptionApiServiceProvider.overrideWithValue(service),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final success = await container
+        .read(prescriptionProvider.notifier)
+        .upload(const [r'C:\files\doctor-rx.jpg'], select: true, isCheckout: true);
+
+    expect(success, isTrue);
+    expect(service.uploadCalls, 0);
+    expect(service.uploadAndSelectCalls, 1);
+  });
+
+  test('PrescriptionApiService.upload builds Files[0], Files[1] for API #34', () async {
+    final dir = await Directory.systemTemp.createTemp('rx_test_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file1 = File('${dir.path}/rx1.jpg')..writeAsBytesSync([1, 2, 3]);
+    final file2 = File('${dir.path}/rx2.png')..writeAsBytesSync([4, 5, 6]);
+
+    FormData? capturedForm;
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.data is FormData) {
+            capturedForm = options.data as FormData;
+          }
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              data: {'success': true, 'data': []},
+              statusCode: 200,
+            ),
+          );
+        },
+      ),
+    );
+    final client = ApiClient(dio: dio, tokenStore: const NoTokenStore());
+    final service = PrescriptionApiService(client);
+
+    await service.upload([file1.path, file2.path]);
+    expect(capturedForm, isNotNull);
+    final fieldNames = capturedForm!.files.map((e) => e.key).toList();
+    expect(fieldNames, contains('Files[0]'));
+    expect(fieldNames, contains('Files[1]'));
+  });
+
+  test('PrescriptionApiService.uploadAndSelect builds file, prescription, and Files[0] for API #38', () async {
+    final dir = await Directory.systemTemp.createTemp('rx_test_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/rx_checkout.png')..writeAsBytesSync([1, 2, 3]);
+
+    FormData? capturedForm;
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.data is FormData) {
+            capturedForm = options.data as FormData;
+          }
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              data: {'success': true, 'data': []},
+              statusCode: 200,
+            ),
+          );
+        },
+      ),
+    );
+    final client = ApiClient(dio: dio, tokenStore: const NoTokenStore());
+    final service = PrescriptionApiService(client);
+
+    await service.uploadAndSelect([file.path]);
+    expect(capturedForm, isNotNull);
+    final fieldNames = capturedForm!.files.map((e) => e.key).toList();
+    expect(fieldNames, contains('file'));
+    expect(fieldNames, contains('prescription'));
+    expect(fieldNames, contains('Files[0]'));
   });
 }
 

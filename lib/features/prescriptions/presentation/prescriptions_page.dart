@@ -139,6 +139,14 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
                 ),
                 textAlign: TextAlign.center,
               ),
+              const SizedBox(height: AppSpacing.spaceSm),
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () => _pickAndUpload(select: true),
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('Retry Upload'),
+                ),
+              ),
             ],
             const SizedBox(height: AppSpacing.spaceXl),
             Row(
@@ -245,6 +253,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
     for (final file in result.files) {
       final ext = (file.extension ?? file.name.split('.').last).toLowerCase();
       if (!allowedExtensions.contains(ext)) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Prescription files must be JPG, JPEG, PNG, or PDF.'),
@@ -263,6 +272,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
     }
 
     if (paths.isEmpty) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('One or more selected files could not be read.'),
@@ -272,7 +282,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
     }
     final success = await ref
         .read(prescriptionProvider.notifier)
-        .upload(paths, select: select);
+        .upload(paths, select: select, isCheckout: false);
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Prescription uploaded successfully.')),

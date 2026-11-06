@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,7 +11,6 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/json_utils.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../product/data/catalog_api_service.dart';
 
 final prescriptionStorageDirectoryProvider = Provider<Future<Directory>>(
   (ref) => getApplicationSupportDirectory(),
@@ -218,7 +218,11 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
     }
   }
 
-  Future<bool> upload(List<String> paths, {bool select = false}) async {
+  Future<bool> upload(
+    List<String> paths, {
+    bool select = false,
+    bool? isCheckout,
+  }) async {
     final operationOwnerId = _ensureLocalOwner();
     state = state.copyWith(isBusy: true, clearError: true);
     final validPaths = paths.where((path) => path.trim().isNotEmpty).toList();
@@ -232,7 +236,12 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
 
     try {
       if (_ref.read(liveApiEnabledProvider)) {
-        return await _uploadWithApi(validPaths, select: select);
+        final useCheckout = isCheckout ?? select;
+        return await _uploadWithApi(
+          validPaths,
+          select: select,
+          isCheckout: useCheckout,
+        );
       }
       final ownerId = operationOwnerId!;
       for (final path in validPaths) {
@@ -429,6 +438,7 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
   Future<bool> _uploadWithApi(
     List<String> validPaths, {
     required bool select,
+    bool isCheckout = false,
   }) async {
     try {
       final api = _ref.read(prescriptionApiServiceProvider);
@@ -436,7 +446,7 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
       final existingValues = state.items.map((item) => item.selectionValue).toSet();
       final localPath = validPaths.isNotEmpty ? validPaths.first : null;
 
-      final response = select
+      final response = isCheckout
           ? await api.uploadAndSelect(validPaths)
           : await api.upload(validPaths);
       final uploaded = _recordsFromResponse(response, localPath: localPath);
@@ -505,9 +515,10 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
           }
         }
         records = _mergeRecords(records, refreshed);
-      } catch (_) {
-        // An isolated API experiment should retain a successful upload even
-        // if its follow-up refresh is unavailable.
+      } catch (e) {
+        debugPrint(
+          '[PrescriptionNotifier] Post-upload prescription refresh failed: $e',
+        );
       }
 
       if (select && uploadedValues.isEmpty && records.isNotEmpty) {
@@ -529,6 +540,12 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
       _replaceRecords(records, selectedValues: selectedValues, isBusy: false);
       return true;
     } catch (error) {
+      debugPrint('[PrescriptionNotifier] Prescription upload failed: $error');
+      if (error is ApiException) {
+        debugPrint(
+          '[PrescriptionNotifier] ApiException status: ${error.statusCode}, validation: ${error.validationErrors}, payload: ${error.payload}',
+        );
+      }
       state = state.copyWith(isBusy: false, error: _apiMessage(error));
       return false;
     }
@@ -648,9 +665,21 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
     }).toList();
   }
 
-  String _apiMessage(Object error) => error is ApiException
-      ? error.message
-      : 'Unable to update prescriptions. Please try again.';
+  String _apiMessage(Object error) {
+    if (error is ApiException) {
+      if (error.validationErrors.isNotEmpty) {
+        final messages = error.validationErrors.values
+            .expand((list) => list)
+            .where((msg) => msg.trim().isNotEmpty)
+            .toList();
+        if (messages.isNotEmpty) {
+          return messages.join(' ');
+        }
+      }
+      return error.message;
+    }
+    return 'Unable to update prescriptions. Please try again.';
+  }
 
   PrescriptionRecord? _recordById(String id) {
     for (final item in state.items) {

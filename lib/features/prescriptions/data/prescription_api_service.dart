@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
@@ -32,20 +33,45 @@ class PrescriptionApiService {
 
   Future<Map<String, dynamic>> upload(List<String> filePaths) async {
     final form = await _formData(filePaths);
-    final response = await _client.post('/prescription', data: form);
-    return asJsonMap(response.data, context: 'prescription upload');
+    try {
+      final response = await _client.post('/prescription', data: form);
+      return asJsonMap(response.data, context: 'prescription upload');
+    } on ApiException catch (e) {
+      debugPrint(
+        '[PrescriptionApiService] /prescription failed (${e.statusCode}): ${e.message}, validation: ${e.validationErrors}, payload: ${e.payload}',
+      );
+      rethrow;
+    } catch (e) {
+      debugPrint('[PrescriptionApiService] upload unexpected error: $e');
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> uploadAndSelect(List<String> filePaths) async {
-    final form = await _formData(filePaths);
+    final form = await _checkoutFormData(filePaths);
     try {
       final response = await _client.post(
         '/uploadselectprescription',
         data: form,
       );
-      return asJsonMap(response.data, context: 'prescription upload and select');
-    } catch (_) {
-      return upload(filePaths);
+      return asJsonMap(
+        response.data,
+        context: 'prescription upload and select',
+      );
+    } on ApiException catch (e) {
+      debugPrint(
+        '[PrescriptionApiService] /uploadselectprescription failed (${e.statusCode}): ${e.message}, validation: ${e.validationErrors}, payload: ${e.payload}',
+      );
+      if (e.statusCode == 404 || e.statusCode == 405) {
+        debugPrint(
+          '[PrescriptionApiService] /uploadselectprescription not found (${e.statusCode}), falling back to /prescription',
+        );
+        return upload(filePaths);
+      }
+      rethrow;
+    } catch (e) {
+      debugPrint('[PrescriptionApiService] uploadAndSelect unexpected error: $e');
+      rethrow;
     }
   }
 
@@ -78,6 +104,47 @@ class PrescriptionApiService {
         filename: _fileName(path),
       );
     }
+    return FormData.fromMap(fields);
+  }
+
+  Future<FormData> _checkoutFormData(List<String> filePaths) async {
+    if (filePaths.isEmpty) {
+      throw const ApiException('Select at least one prescription file.');
+    }
+    for (final path in filePaths) {
+      final file = File(path);
+      if (!await file.exists()) {
+        throw ApiException('Prescription file not found: ${_fileName(path)}');
+      }
+      final extension = _fileName(path).split('.').last.toLowerCase();
+      if (!allowedExtensions.contains(extension)) {
+        throw const ApiException(
+          'Prescription files must be JPG, JPEG, PNG, or PDF.',
+        );
+      }
+      if (await file.length() > maxFileBytes) {
+        throw ApiException('${_fileName(path)} is larger than 2 MB.');
+      }
+    }
+
+    final firstPath = filePaths.first;
+    final firstFileName = _fileName(firstPath);
+
+    final fields = <String, dynamic>{
+      'file': await MultipartFile.fromFile(firstPath, filename: firstFileName),
+      'prescription': await MultipartFile.fromFile(
+        firstPath,
+        filename: firstFileName,
+      ),
+    };
+
+    for (var index = 0; index < filePaths.length; index++) {
+      fields['Files[$index]'] = await MultipartFile.fromFile(
+        filePaths[index],
+        filename: _fileName(filePaths[index]),
+      );
+    }
+
     return FormData.fromMap(fields);
   }
 

@@ -24,6 +24,11 @@ class ApiClient {
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
+          if (options.data is FormData) {
+            options.headers.remove('content-type');
+            options.headers.remove('Content-Type');
+            options.contentType = null;
+          }
           handler.next(options);
         },
         onError: (error, handler) async {

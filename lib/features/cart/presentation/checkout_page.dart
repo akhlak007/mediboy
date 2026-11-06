@@ -306,12 +306,34 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       ),
                       if (prescriptions.error != null) ...[
                         const SizedBox(height: AppSpacing.spaceSm),
-                        Text(
-                          prescriptions.error!,
-                          key: const Key('prescription-upload-error'),
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.statusCancelledForeground,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                prescriptions.error!,
+                                key: const Key('prescription-upload-error'),
+                                style: AppTypography.caption.copyWith(
+                                  color: AppColors.statusCancelledForeground,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.spaceSm),
+                            OutlinedButton.icon(
+                              key: const Key('prescription-retry-button'),
+                              onPressed: prescriptions.isBusy
+                                  ? null
+                                  : _pickAndUploadPrescription,
+                              icon: const Icon(Icons.refresh_rounded, size: 14),
+                              label: const Text('Retry'),
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.spaceSm,
+                                  vertical: 4,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                       if (prescriptions.selectedValues.isNotEmpty) ...[
@@ -716,7 +738,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     final uploaded = await ref
         .read(prescriptionProvider.notifier)
-        .upload(paths, select: true);
+        .upload(paths, select: true, isCheckout: true);
     if (!mounted) return false;
     if (uploaded) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -798,11 +820,27 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
             color: AppColors.textMuted,
           ),
           const SizedBox(height: AppSpacing.spaceSm),
-          Text(
-            state.error ?? 'No uploaded prescriptions are available.',
-            textAlign: TextAlign.center,
-            style: AppTypography.bodySmall,
-          ),
+          if (state.error != null) ...[
+            Text(
+              state.error!,
+              textAlign: TextAlign.center,
+              style: AppTypography.caption.copyWith(
+                color: AppColors.statusCancelledForeground,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.spaceSm),
+            OutlinedButton.icon(
+              onPressed: () => ref.read(prescriptionProvider.notifier).load(),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Retry'),
+            ),
+          ] else ...[
+            Text(
+              'No uploaded prescriptions are available.',
+              textAlign: TextAlign.center,
+              style: AppTypography.bodySmall,
+            ),
+          ],
         ],
       );
     }
