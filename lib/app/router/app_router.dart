@@ -13,6 +13,7 @@ import '../../features/offers/presentation/offers_page.dart';
 import '../../features/profile/presentation/profile_page.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/auth/presentation/register_page.dart';
+import '../../features/auth/presentation/reset_password_page.dart';
 import '../../features/prescriptions/presentation/prescriptions_page.dart';
 import '../../features/support/presentation/support_page.dart';
 import '../../features/about/presentation/about_page.dart';
@@ -83,6 +84,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/register',
         name: RouteNames.register,
         builder: (context, state) => const RegisterPage(),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        name: RouteNames.resetPassword,
+        builder: (context, state) => const ResetPasswordPage(),
       ),
       GoRoute(
         path: '/prescriptions',

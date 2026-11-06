@@ -101,4 +101,11 @@ class AppTypography {
     height: 14 / 11,
     letterSpacing: 0.1,
   ).copyWith(fontFamilyFallback: _fontFamilyFallback);
+
+  static TextStyle get benefitLabel => GoogleFonts.inter(
+    fontSize: 10,
+    fontWeight: FontWeight.w700,
+    height: 14 / 10,
+    color: AppColors.surface,
+  ).copyWith(fontFamilyFallback: _fontFamilyFallback);
 }

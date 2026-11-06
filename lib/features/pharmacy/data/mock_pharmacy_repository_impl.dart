@@ -10,6 +10,7 @@ class MockPharmacyRepositoryImpl implements PharmacyRepository {
       address: 'BB. Road Dhaka Narayanganj Link Road',
       hours: '10 AM - 12 PM',
       eta: '25 min',
+      distanceKm: 0.8,
       imageUrl: 'assets/images/dummy_pharmacy.png',
     ),
     PharmacyModel(
@@ -19,6 +20,7 @@ class MockPharmacyRepositoryImpl implements PharmacyRepository {
       address: 'Chashara Model Town, Narayanganj',
       hours: '24 Hours',
       eta: '30 min',
+      distanceKm: 1.4,
       imageUrl: 'assets/images/dummy_pharmacy.png',
     ),
     PharmacyModel(
@@ -28,6 +30,7 @@ class MockPharmacyRepositoryImpl implements PharmacyRepository {
       address: 'BB. Road, Chashara, Narayanganj',
       hours: '08 AM - 11 PM',
       eta: '35 min',
+      distanceKm: 2.1,
       imageUrl: 'assets/images/dummy_pharmacy.png',
     ),
   ];

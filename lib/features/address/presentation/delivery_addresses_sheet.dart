@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_modal_sheet.dart';
@@ -60,6 +61,9 @@ class DeliveryAddressesSheet extends ConsumerWidget {
                         .read(activeAddressProvider.notifier)
                         .setActive(addr.id);
                     ref.invalidate(pharmaciesProvider);
+                    ref.invalidate(popularProductsProvider);
+                    ref.invalidate(homePharmaciesProvider);
+                    ref.invalidate(homeProductSectionsProvider);
                   },
                   onEdit: () {
                     AddAddressSheet.show(context, initialAddress: addr);
@@ -93,7 +97,7 @@ class DeliveryAddressesSheet extends ConsumerWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+              border: Border.all(color: AppColors.borderStrong, width: 1.2),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,

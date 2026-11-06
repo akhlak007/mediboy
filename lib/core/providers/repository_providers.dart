@@ -1,38 +1,152 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
 
+import '../network/api_client.dart';
+import '../network/token_store.dart';
+
+import '../../features/address/data/address_api_service.dart';
 import '../../features/address/data/mock_address_repository_impl.dart';
 import '../../features/address/domain/repositories/address_repository.dart';
 
-import '../../features/auth/data/mock_auth_repository_impl.dart';
+import '../../features/auth/data/account_api_service.dart';
+import '../../features/auth/data/api_auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
+
+import '../../features/cart/data/commerce_api_service.dart';
+import '../../features/prescriptions/data/prescription_api_service.dart';
 
 import '../../features/orders/data/mock_order_repository_impl.dart';
 import '../../features/orders/domain/repositories/order_repository.dart';
 
 import '../../features/pharmacy/data/mock_pharmacy_repository_impl.dart';
+import '../../features/pharmacy/data/api_pharmacy_repository_impl.dart';
 import '../../features/pharmacy/domain/repositories/pharmacy_repository.dart';
 
+import '../../features/product/data/catalog_api_service.dart';
+import '../../features/product/data/api_product_repository_impl.dart';
 import '../../features/product/data/mock_product_repository_impl.dart';
+import '../../features/product/domain/models/product_model.dart';
+import '../../features/product/domain/models/product_section_model.dart';
 import '../../features/product/domain/repositories/product_repository.dart';
 
-/// Dependency Injection Providers using Riverpod.
-/// To swap to real Dio API implementations in the future, simply replace
-/// the returning instance (e.g. DioAddressRepositoryImpl()) here.
+/// Legacy compatibility flag.
+///
+/// The frontend-only application deliberately ignores this value when
+/// choosing repositories. API services remain in the worktree for isolated
+/// experiments, but no production screen is wired to them.
+final liveApiEnabledProvider = Provider<bool>((ref) => false);
+
+/// Increment to force zone-dependent home data to reload after address changes.
+final homeDataRevisionProvider = StateProvider<int>((ref) => 0);
+final sessionExpiryProvider = StateProvider<int>((ref) => 0);
+
+final tokenStoreProvider = Provider<TokenStore>((ref) {
+  return const SecureTokenStore();
+});
+
+final dioProvider = Provider<Dio>((ref) => Dio());
+
+final apiClientProvider = Provider<ApiClient>((ref) {
+  return ApiClient(
+    dio: ref.watch(dioProvider),
+    tokenStore: ref.watch(tokenStoreProvider),
+    onUnauthorized: () {
+      ref.read(sessionExpiryProvider.notifier).state++;
+    },
+  );
+});
+
+final accountApiServiceProvider = Provider<AccountApiService>((ref) {
+  return AccountApiService(ref.watch(apiClientProvider));
+});
+
+final addressApiServiceProvider = Provider<AddressApiService>((ref) {
+  return AddressApiService(ref.watch(apiClientProvider));
+});
+
+final catalogApiServiceProvider = Provider<CatalogApiService>((ref) {
+  return CatalogApiService(ref.watch(apiClientProvider));
+});
+
+final publicApiClientProvider = Provider<ApiClient>((ref) {
+  return ApiClient(dio: Dio(), tokenStore: const NoTokenStore());
+});
+
+final publicCatalogApiServiceProvider = Provider<CatalogApiService>((ref) {
+  return CatalogApiService(ref.watch(publicApiClientProvider));
+});
+
+final publicAddressApiServiceProvider = Provider<AddressApiService>((ref) {
+  return AddressApiService(ref.watch(publicApiClientProvider));
+});
+
+final homeBannersProvider = FutureProvider<List<BannerData>>((ref) async {
+  return ref.watch(publicCatalogApiServiceProvider).banners();
+});
+
+final commerceApiServiceProvider = Provider<CommerceApiService>((ref) {
+  return CommerceApiService(ref.watch(apiClientProvider));
+});
+
+final prescriptionApiServiceProvider = Provider<PrescriptionApiService>((ref) {
+  return PrescriptionApiService(ref.watch(apiClientProvider));
+});
 
 final addressRepositoryProvider = Provider<AddressRepository>((ref) {
   return MockAddressRepositoryImpl();
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return MockAuthRepositoryImpl();
+  return ApiAuthRepositoryImpl(
+    api: ref.watch(accountApiServiceProvider),
+    tokenStore: ref.watch(tokenStoreProvider),
+  );
 });
 
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
-  return MockProductRepositoryImpl();
+  return ref.watch(apiProductRepositoryProvider);
 });
 
 final pharmacyRepositoryProvider = Provider<PharmacyRepository>((ref) {
+  return ref.watch(mockPharmacyRepositoryProvider);
+});
+
+final mockProductRepositoryProvider = Provider<ProductRepository>((ref) {
+  return MockProductRepositoryImpl();
+});
+
+final apiProductRepositoryProvider = Provider<ProductRepository>((ref) {
+  return ApiProductRepositoryImpl(ref.watch(publicCatalogApiServiceProvider));
+});
+
+final mockPharmacyRepositoryProvider = Provider<PharmacyRepository>((ref) {
   return MockPharmacyRepositoryImpl();
+});
+
+final homeApiPharmacyRepositoryProvider = Provider<PharmacyRepository>((ref) {
+  return ApiPharmacyRepositoryImpl(
+    api: ref.watch(publicCatalogApiServiceProvider),
+    addressRepository: ref.watch(addressRepositoryProvider),
+    locationApi: ref.watch(publicAddressApiServiceProvider),
+  );
+});
+
+final homeProductSectionsProvider = FutureProvider<List<ProductSectionModel>>((
+  ref,
+) async {
+  return ref.watch(apiProductRepositoryProvider).getHomeSections();
+});
+
+final homePharmaciesProvider = FutureProvider((ref) async {
+  ref.watch(homeDataRevisionProvider);
+  return ref.watch(homeApiPharmacyRepositoryProvider).getNearestPharmacies();
+});
+
+final productDetailDataProvider = FutureProvider.family<ProductModel?, String>((
+  ref,
+  id,
+) async {
+  return ref.watch(apiProductRepositoryProvider).getProductById(id);
 });
 
 final orderRepositoryProvider = Provider<OrderRepository>((ref) {

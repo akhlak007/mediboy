@@ -13,6 +13,17 @@ class AppColors {
   static const Color secondaryLight = Color(0xFFE0F2FE);
   static const Color accent = Color(0xFFF59E0B);
   static const Color accentLight = Color(0xFFFEF3C7);
+  // YouTube/video call-to-action color.
+  static const Color videoAccent = Color(0xFFFF0033);
+  static const Color quickPrescription = Color(0xFF20A4FF);
+  static const Color quickOrderSupport = Color(0xFF16B768);
+  static const Color quickQuerySupport = Color(0xFF854DFF);
+  static const Color howToBackground = Color(0xFFDFE5EE);
+  static const Color howToBorder = Color(0xFFC2C1C1);
+  static const Color howToTitle = Color(0xFF000B58);
+  static const Color textStrongSecondary = Color(0xFF1E293B);
+  static const Color pharmacyMetaAccent = Color(0xFF6C63E8);
+  static const Color pharmacyRating = Color(0xFFFFA21A);
 
   // Status Tokens (Bg Tint + Text/Icon Foreground Pair)
   static const Color statusPendingBg = Color(0xFFFFF3E0);
@@ -83,6 +94,25 @@ class AppColors {
   static const Color textSecondary = Color(0xFF64748B);
   static const Color textMuted = Color(0xFF94A3B8);
   static const Color border = Color(0xFFE2E8F0);
+  static const Color borderStrong = Color(0xFFCBD5E1);
   static const Color borderFocus = Color(0xFF001B50);
   static const Color guestIndicator = Color(0xFFE11D48);
+  static const Color guestIndicatorSoft = Color(0x1AF43F5E);
+
+  // Brand-specific payment accents.
+  static const Color paymentBkashBg = Color(0xFFFCE7F3);
+  static const Color paymentBkashForeground = Color(0xFFE2136E);
+  static const Color paymentNagadBg = Color(0xFFFFEDD5);
+  static const Color paymentNagadForeground = Color(0xFFF7931E);
+  static const Color paymentRocketBg = Color(0xFFF3E8FF);
+  static const Color paymentRocketForeground = Color(0xFF8C3494);
+
+  // Tokenized shadow colors for widgets that cannot use AppElevation directly.
+  static const Color shadowSubtle = Color(0x05000000);
+  static const Color shadowSoft = Color(0x0A0F172A);
+  static const Color shadowMedium = Color(0x26000000);
+  static const Color shadowLegacyCard = Color(0x1F000000);
+  static const Color shadowLegacyStrip = Color(0x1A000000);
+  static const Color shadowLegacySubtle = Color(0x08000000);
+  static const Color shadowLegacyFaint = Color(0x06000000);
 }

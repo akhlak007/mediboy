@@ -28,9 +28,19 @@ class ProductDetailPage extends ConsumerStatefulWidget {
 }
 
 class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
-  final int _quantity = 1;
+  int? _quantity;
 
-  void _navigate(BuildContext context, int index) {
+  @override
+  void didUpdateWidget(covariant ProductDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.productId != widget.productId) _quantity = null;
+  }
+
+  void _navigate(BuildContext context, int index, bool isAuthenticated) {
+    if (index == 4 && !isAuthenticated) {
+      context.goNamed(RouteNames.login);
+      return;
+    }
     final routes = [
       RouteNames.home,
       RouteNames.cart,
@@ -43,16 +53,14 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final productAsync = ref.watch(productDetailProvider(widget.productId));
+    final productAsync = ref.watch(productDetailDataProvider(widget.productId));
 
     final auth = ref.watch(authStateProvider);
     final address = ref.watch(activeAddressProvider).valueOrNull;
     final cart = ref.watch(cartProvider);
 
     return Scaffold(
-      backgroundColor: const Color(
-        0xFFF2F4F7,
-      ), // slight grey background matching the image
+      backgroundColor: AppColors.background,
       appBar: MediboyHeader(
         activeLocationText: address == null
             ? 'Chasara, Fatullah'
@@ -71,6 +79,10 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
           if (product == null) {
             return const Center(child: Text('Product not found'));
           }
+          final quantityOptions = product.cartQuantityOptions;
+          final selectedQuantity = quantityOptions.contains(_quantity)
+              ? _quantity!
+              : quantityOptions.first;
 
           return ListView(
             padding: const EdgeInsets.all(14),
@@ -78,11 +90,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
               // Product Image Card
               Container(
                 width: double.infinity,
-                height: 230,
-                padding: const EdgeInsets.all(12),
+                constraints: const BoxConstraints(minHeight: 280),
+                padding: const EdgeInsets.all(AppSpacing.spaceLg),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.borderLg,
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Stack(
@@ -93,23 +105,29 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                         fit: BoxFit.contain,
                       ),
                     ),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      child: Row(
-                        children: [
-                          _buildIconBadge(
-                            Icons.medication_liquid,
-                            const Color(0xFFF26849),
-                          ),
-                          const SizedBox(width: 6),
-                          _buildIconBadge(
-                            Icons.ac_unit,
-                            const Color(0xFF49A5F2),
-                          ),
-                        ],
+                    if (product.requiresPrescription == true ||
+                        product.isColdChain)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        child: Row(
+                          children: [
+                            if (product.requiresPrescription == true)
+                              _buildIconBadge(
+                                Icons.medication_liquid,
+                                AppColors.accent,
+                              ),
+                            if (product.requiresPrescription == true &&
+                                product.isColdChain)
+                              const SizedBox(width: AppSpacing.spaceSm),
+                            if (product.isColdChain)
+                              _buildIconBadge(
+                                Icons.ac_unit,
+                                AppColors.secondary,
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -117,37 +135,22 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
 
               // Product Info Card
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(AppSpacing.spaceLg),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.borderLg,
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Title & Generic
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          product.name,
-                          style: AppTypography.h3.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 2.0),
-                          child: Text(
-                            product.strength,
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      product.catalogTitle,
+                      style: AppTypography.h3.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Container(
@@ -156,100 +159,130 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE9F2FF),
+                        color: AppColors.primaryLight,
                         borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFFC4DBFB)),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Text(
-                        '${product.packSize} in a strip',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: Color(0xFF2B7CE5),
+                        product.packSize,
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.secondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    if (product.requiresPrescription == true) ...[
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.spaceSm,
+                          vertical: AppSpacing.spaceXs,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.statusCancelledBg,
+                          borderRadius: AppRadius.borderSm,
+                        ),
+                        child: Text(
+                          'Prescription Required',
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.statusCancelledForeground,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.spaceLg),
 
                     // Details List
                     _buildDetailRow(
                       Icons.business,
                       product.manufacturer,
-                      const Color(0xFF16B768),
+                      AppColors.statusDeliveredForeground,
                     ),
                     _buildDetailRow(
                       Icons.science,
                       'Generic: ${product.genericName}',
-                      const Color(0xFFF26849),
+                      AppColors.accent,
                     ),
                     _buildDetailRow(
                       Icons.medication,
                       'Type : ${product.form}',
-                      const Color(0xFF854DFF),
+                      AppColors.statusOnTheWayForeground,
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.spaceMd),
                     Row(
                       children: [
                         const Icon(
                           Icons.sell,
                           size: 16,
-                          color: Color(0xFF2B7CE5),
+                          color: AppColors.secondary,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          CurrencyFormatter.format(product.price),
-                          style: AppTypography.h4.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
+                        const SizedBox(width: AppSpacing.spaceSm),
+                        if (product.offerPrice != null) ...[
+                          Text(
+                            CurrencyFormatter.format(product.mrp),
+                            style: AppTypography.priceMRP,
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'MRP',
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textSecondary,
+                          const SizedBox(width: AppSpacing.spaceSm),
+                        ],
+                        const SizedBox(width: AppSpacing.spaceSm),
+                        Flexible(
+                          child: Text(
+                            CurrencyFormatter.format(
+                              product.offerPrice ?? product.price,
+                            ),
+                            style: AppTypography.h3.copyWith(
+                              color: AppColors.primary,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.spaceLg),
 
-                    // Dropdown
-                    Container(
-                      height: 40,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.border),
-                        borderRadius: BorderRadius.circular(4),
+                    DropdownButtonFormField<int>(
+                      key: ValueKey(
+                        '${product.id}-${product.effectiveCartIncrement}',
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            product.packSize,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
+                      initialValue: selectedQuantity,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.spaceLg,
+                          vertical: AppSpacing.spaceMd,
+                        ),
+                      ),
+                      items: quantityOptions
+                          .map(
+                            (quantity) => DropdownMenuItem(
+                              value: quantity,
+                              child: Text(
+                                product.cartQuantityLabel(quantity),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                          const Icon(
-                            Icons.keyboard_arrow_down,
-                            color: AppColors.textSecondary,
-                          ),
-                        ],
-                      ),
+                          )
+                          .toList(growable: false),
+                      onChanged: (value) {
+                        if (value != null) setState(() => _quantity = value);
+                      },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.spaceMd),
 
                     // Add to Cart Button
                     AppButton(
                       label: 'Add to Cart',
                       icon: Icons.shopping_cart_outlined,
                       onPressed: () {
+                        if (auth.status != AuthStatus.authenticated) {
+                          context.goNamed(RouteNames.login);
+                          return;
+                        }
                         ref
                             .read(cartProvider.notifier)
-                            .addToCart(product, quantity: _quantity);
+                            .addToCart(product, quantity: selectedQuantity);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('${product.name} added to cart!'),
@@ -312,15 +345,28 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
           );
         },
         loading: () => const ProductDetailSkeleton(),
-        error: (_, __) =>
-            const Center(child: Text('Error loading product details')),
+        error: (_, __) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Error loading product details'),
+              const SizedBox(height: AppSpacing.spaceSm),
+              TextButton(
+                onPressed: () =>
+                    ref.invalidate(productDetailDataProvider(widget.productId)),
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
       ),
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: -1,
         cartBadge: cart.totalItemCount,
         orderBadge: 3,
         showAuthenticatedBadges: auth.status == AuthStatus.authenticated,
-        onTap: (index) => _navigate(context, index),
+        onTap: (index) =>
+            _navigate(context, index, auth.status == AuthStatus.authenticated),
       ),
     );
   }
@@ -390,7 +436,9 @@ class ProductDescriptionSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.spaceMd),
-              Text('Product Description', style: AppTypography.h3),
+              Expanded(
+                child: Text('Product Description', style: AppTypography.h3),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.spaceMd),
@@ -407,6 +455,4 @@ class ProductDescriptionSection extends StatelessWidget {
   }
 }
 
-final productDetailProvider = FutureProvider.family((ref, String id) async {
-  return ref.watch(productRepositoryProvider).getProductById(id);
-});
+final productDetailProvider = productDetailDataProvider;

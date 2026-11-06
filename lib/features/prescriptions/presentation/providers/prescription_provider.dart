@@ -1,0 +1,599 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../core/network/api_exception.dart';
+import '../../../../core/network/json_utils.dart';
+import '../../../../core/providers/repository_providers.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../product/data/catalog_api_service.dart';
+
+final prescriptionStorageDirectoryProvider = Provider<Future<Directory>>(
+  (ref) => getApplicationSupportDirectory(),
+);
+
+class PrescriptionRecord {
+  final String id;
+  final String fileName;
+  final String? fileUrl;
+
+  const PrescriptionRecord({
+    required this.id,
+    required this.fileName,
+    this.fileUrl,
+  });
+
+  factory PrescriptionRecord.fromJson(Map<String, dynamic> json) {
+    final rawMedia = _prescriptionMediaValue(json);
+    final rawUrl = rawMedia?.toString().trim();
+    final url = json['is_local'] == true ? rawUrl : catalogMediaUrl(rawUrl);
+    final explicitName =
+        json['file_name'] ??
+        json['fileName'] ??
+        json['original_name'] ??
+        json['originalName'] ??
+        json['name'];
+    final name = explicitName?.toString().trim().isNotEmpty == true
+        ? explicitName.toString().trim()
+        : _prescriptionFileName(rawUrl);
+    return PrescriptionRecord(
+      id: stringValue(
+        json['id'] ?? json['prescription_id'] ?? json['prescriptionId'],
+      ),
+      fileName: name == null || name.isEmpty ? 'Prescription' : name,
+      fileUrl: url,
+    );
+  }
+
+  String get selectionValue {
+    final source = fileUrl;
+    if (source == null || source.isEmpty) return id;
+    return source.split(RegExp(r'[/\\]')).last;
+  }
+}
+
+class PrescriptionState {
+  final List<PrescriptionRecord> items;
+  final Set<String> selectedIds;
+  final Set<String> selectedUploadValues;
+  final bool isLoading;
+  final bool isBusy;
+  final String? error;
+
+  const PrescriptionState({
+    this.items = const [],
+    this.selectedIds = const {},
+    this.selectedUploadValues = const {},
+    this.isLoading = false,
+    this.isBusy = false,
+    this.error,
+  });
+
+  PrescriptionState copyWith({
+    List<PrescriptionRecord>? items,
+    Set<String>? selectedIds,
+    Set<String>? selectedUploadValues,
+    bool? isLoading,
+    bool? isBusy,
+    String? error,
+    bool clearError = false,
+  }) => PrescriptionState(
+    items: items ?? this.items,
+    selectedIds: selectedIds ?? this.selectedIds,
+    selectedUploadValues: selectedUploadValues ?? this.selectedUploadValues,
+    isLoading: isLoading ?? this.isLoading,
+    isBusy: isBusy ?? this.isBusy,
+    error: clearError ? null : (error ?? this.error),
+  );
+
+  List<String> get selectedValues => {
+    ...items
+        .where((item) => selectedIds.contains(item.id))
+        .map((item) => item.selectionValue),
+    ...selectedUploadValues,
+  }.toList();
+
+  int get selectionCount => selectedValues.length;
+}
+
+final prescriptionProvider =
+    StateNotifierProvider<PrescriptionNotifier, PrescriptionState>(
+      (ref) => PrescriptionNotifier(ref),
+    );
+
+class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
+  static const _storageKeyPrefix = 'saved_prescriptions';
+  static const _maxFileBytes = 2 * 1024 * 1024;
+  static const _allowedExtensions = {'jpg', 'jpeg', 'png', 'pdf'};
+  final Ref _ref;
+  String? _loadedOwnerId;
+
+  PrescriptionNotifier(this._ref) : super(const PrescriptionState()) {
+    if (!_ref.read(liveApiEnabledProvider)) {
+      _ref.listen<AuthState>(authStateProvider, (previous, next) {
+        if (_ownerId(previous?.user?.id) != _ownerId(next.user?.id)) {
+          _loadedOwnerId = null;
+          state = const PrescriptionState();
+        }
+      });
+    }
+  }
+
+  Future<void> load() async {
+    final operationOwnerId = _ensureLocalOwner();
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      if (_ref.read(liveApiEnabledProvider)) {
+        final rows = await _ref
+            .read(prescriptionApiServiceProvider)
+            .prescriptions();
+        final records = rows.map(PrescriptionRecord.fromJson).toList();
+        _replaceRecords(records, selectedValues: state.selectedValues.toSet());
+        return;
+      }
+      final ownerId = operationOwnerId!;
+      final preferences = await SharedPreferences.getInstance();
+      var stored = preferences.getString(_storageKeyFor(ownerId));
+      final legacyStored = ownerId == 'guest' || stored != null
+          ? null
+          : preferences.getString(_storageKeyPrefix);
+      stored ??= legacyStored;
+      final records = stored == null
+          ? <PrescriptionRecord>[]
+          : _decodeLocalRecords(stored);
+      if (legacyStored != null) {
+        if (!_isCurrentOwner(ownerId)) return;
+        final encodedRecords = _encodeLocalRecords(records);
+        final migrated = await _persist(records, ownerId);
+        if (!_isCurrentOwner(ownerId)) {
+          final scopedKey = _storageKeyFor(ownerId);
+          if (migrated && preferences.getString(scopedKey) == encodedRecords) {
+            await preferences.remove(scopedKey);
+          }
+          return;
+        }
+        if (migrated) await preferences.remove(_storageKeyPrefix);
+      }
+      if (!_isCurrentOwner(ownerId)) return;
+      final selectedValues = _loadedOwnerId == ownerId
+          ? state.selectedValues.toSet()
+          : <String>{};
+      _loadedOwnerId = ownerId;
+      _replaceRecords(records, selectedValues: selectedValues);
+    } catch (error) {
+      if (operationOwnerId != null && !_isCurrentOwner(operationOwnerId)) {
+        return;
+      }
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Unable to load saved prescriptions. Please try again.',
+      );
+    }
+  }
+
+  Future<bool> upload(List<String> paths, {bool select = false}) async {
+    final operationOwnerId = _ensureLocalOwner();
+    state = state.copyWith(isBusy: true, clearError: true);
+    final validPaths = paths.where((path) => path.trim().isNotEmpty).toList();
+    if (validPaths.isEmpty) {
+      state = state.copyWith(
+        isBusy: false,
+        error: 'Select at least one prescription file.',
+      );
+      return false;
+    }
+
+    try {
+      if (_ref.read(liveApiEnabledProvider)) {
+        return await _uploadWithApi(validPaths, select: select);
+      }
+      final ownerId = operationOwnerId!;
+      for (final path in validPaths) {
+        final file = File(path);
+        final fileName = path.split(RegExp(r'[/\\]')).last;
+        if (!await file.exists()) {
+          throw _PrescriptionStorageException(
+            'Prescription file not found: $fileName',
+          );
+        }
+        final extension = fileName.split('.').last.toLowerCase();
+        if (!_allowedExtensions.contains(extension)) {
+          throw const _PrescriptionStorageException(
+            'Prescription files must be JPG, JPEG, PNG, or PDF.',
+          );
+        }
+        if (await file.length() > _maxFileBytes) {
+          throw _PrescriptionStorageException('$fileName is larger than 2 MB.');
+        }
+      }
+
+      final uploaded = <PrescriptionRecord>[];
+      final storageRoot = await _ref.read(prescriptionStorageDirectoryProvider);
+      final directory = Directory(
+        '${storageRoot.path}${Platform.pathSeparator}prescriptions'
+        '${Platform.pathSeparator}$ownerId',
+      );
+      await directory.create(recursive: true);
+      for (var index = 0; index < validPaths.length; index++) {
+        final path = validPaths[index];
+        final file = File(path);
+        final fileName = path.split(RegExp(r'[/\\]')).last;
+        final id = 'local-${DateTime.now().microsecondsSinceEpoch}-$index';
+        final storedFile = await file.copy(
+          '${directory.path}${Platform.pathSeparator}$id-$fileName',
+        );
+        uploaded.add(
+          PrescriptionRecord(
+            id: id,
+            fileName: fileName,
+            fileUrl: storedFile.path,
+          ),
+        );
+      }
+
+      if (!_isCurrentOwner(ownerId)) {
+        await _deleteLocalCopies(uploaded);
+        return false;
+      }
+      final records = _mergeRecords(state.items, uploaded);
+      if (!await _persist(records, ownerId)) {
+        await _deleteLocalCopies(uploaded);
+        throw const _PrescriptionStorageException(
+          'Unable to save the prescription. Please try again.',
+        );
+      }
+      if (!_isCurrentOwner(ownerId)) return false;
+      _loadedOwnerId = ownerId;
+      final uploadedValues = uploaded
+          .map((item) => item.selectionValue)
+          .toSet();
+      final selectedValues = {
+        ...state.selectedValues.where((value) => value.isNotEmpty),
+        if (select) ...uploadedValues,
+      };
+      _replaceRecords(records, selectedValues: selectedValues, isBusy: false);
+      return true;
+    } catch (error) {
+      if (operationOwnerId != null && !_isCurrentOwner(operationOwnerId)) {
+        return false;
+      }
+      state = state.copyWith(
+        isBusy: false,
+        error: error is _PrescriptionStorageException
+            ? error.message
+            : 'Unable to save the prescription. Please try again.',
+      );
+      return false;
+    }
+  }
+
+  Future<bool> delete(String id) async {
+    final operationOwnerId = _ensureLocalOwner();
+    state = state.copyWith(isBusy: true, clearError: true);
+    final originalItems = state.items;
+    final originalSelection = state.selectedIds;
+    final localPath = operationOwnerId == null
+        ? null
+        : _recordById(id)?.fileUrl;
+    try {
+      if (_ref.read(liveApiEnabledProvider)) {
+        await _ref.read(prescriptionApiServiceProvider).deletePrescription(id);
+      }
+      final items = originalItems.where((item) => item.id != id).toList();
+      if (operationOwnerId != null) {
+        if (!await _persist(items, operationOwnerId)) {
+          throw const _PrescriptionStorageException(
+            'Unable to delete the prescription. Please try again.',
+          );
+        }
+        if (!_isCurrentOwner(operationOwnerId)) return false;
+        if (localPath != null && localPath.isNotEmpty) {
+          final file = File(localPath);
+          if (await file.exists()) await file.delete();
+        }
+      }
+      final remainingSelection = {...originalSelection}..remove(id);
+      state = state.copyWith(
+        items: items,
+        selectedIds: remainingSelection,
+        isBusy: false,
+        clearError: true,
+      );
+      return true;
+    } catch (error) {
+      if (operationOwnerId != null && !_isCurrentOwner(operationOwnerId)) {
+        return false;
+      }
+      state = state.copyWith(
+        isBusy: false,
+        error: 'Unable to delete the prescription. Please try again.',
+      );
+      return false;
+    }
+  }
+
+  void toggle(String id) {
+    _ensureLocalOwner();
+    final selected = {...state.selectedIds};
+    final uploaded = {...state.selectedUploadValues};
+    if (selected.contains(id)) {
+      selected.remove(id);
+      for (final item in state.items) {
+        if (item.id == id) uploaded.remove(item.selectionValue);
+      }
+    } else {
+      selected.add(id);
+    }
+    state = state.copyWith(
+      selectedIds: selected,
+      selectedUploadValues: uploaded,
+    );
+  }
+
+  Future<bool> _uploadWithApi(
+    List<String> validPaths, {
+    required bool select,
+  }) async {
+    try {
+      final api = _ref.read(prescriptionApiServiceProvider);
+      final response = select
+          ? await api.uploadAndSelect(validPaths)
+          : await api.upload(validPaths);
+      final uploaded = _recordsFromResponse(response);
+      final uploadedValues = uploaded
+          .map((item) => item.selectionValue)
+          .where((value) => value.isNotEmpty)
+          .toSet();
+      final requestedNames = validPaths
+          .map((path) => path.split(RegExp(r'[/\\]')).last.toLowerCase())
+          .toSet();
+      var records = _mergeRecords(state.items, uploaded);
+      try {
+        final rows = await api.prescriptions();
+        final refreshed = rows.map(PrescriptionRecord.fromJson).toList();
+        if (select && uploadedValues.isEmpty) {
+          uploadedValues.addAll(
+            refreshed
+                .where(
+                  (item) => requestedNames.contains(
+                    item.fileName.trim().toLowerCase(),
+                  ),
+                )
+                .map((item) => item.selectionValue)
+                .where((value) => value.isNotEmpty),
+          );
+        }
+        records = _mergeRecords(records, refreshed);
+      } catch (_) {
+        // An isolated API experiment should retain a successful upload even
+        // if its follow-up refresh is unavailable.
+      }
+      final selectedValues = {
+        ...state.selectedValues.where((value) => value.isNotEmpty),
+        if (select) ...uploadedValues,
+      };
+      if (select && uploadedValues.isEmpty) {
+        state = state.copyWith(
+          items: records,
+          isBusy: false,
+          error: 'The prescription uploaded but could not be selected.',
+        );
+        return false;
+      }
+      _replaceRecords(records, selectedValues: selectedValues, isBusy: false);
+      return true;
+    } catch (error) {
+      state = state.copyWith(isBusy: false, error: _apiMessage(error));
+      return false;
+    }
+  }
+
+  List<PrescriptionRecord> _recordsFromResponse(Map<String, dynamic> response) {
+    Object? raw = unwrapData(response);
+    if (raw is Map) {
+      raw = raw['prescriptions'] ?? raw['items'] ?? raw['prescription'] ?? raw;
+    }
+    final values = raw is List ? raw : [raw];
+    return values
+        .where((item) => item != null)
+        .map((item) {
+          if (item is Map) {
+            final record = PrescriptionRecord.fromJson(asJsonMap(item));
+            return record.id.isEmpty &&
+                    (record.fileUrl == null || record.fileUrl!.isEmpty)
+                ? null
+                : record;
+          }
+          final value = item.toString();
+          if (value.trim().isEmpty) return null;
+          return PrescriptionRecord(
+            id: value,
+            fileName: value.split(RegExp(r'[/\\]')).last,
+            fileUrl: catalogMediaUrl(value),
+          );
+        })
+        .whereType<PrescriptionRecord>()
+        .toList();
+  }
+
+  List<PrescriptionRecord> _mergeRecords(
+    List<PrescriptionRecord> current,
+    List<PrescriptionRecord> incoming,
+  ) {
+    final records = <String, PrescriptionRecord>{};
+    for (final item in [...current, ...incoming]) {
+      final key = item.id.isNotEmpty ? item.id : item.selectionValue;
+      records[key] = item;
+    }
+    return records.values.toList();
+  }
+
+  void _replaceRecords(
+    List<PrescriptionRecord> records, {
+    required Set<String> selectedValues,
+    bool isBusy = false,
+  }) {
+    final selectedIds = records
+        .where((item) => selectedValues.contains(item.selectionValue))
+        .map((item) => item.id)
+        .toSet();
+    final matchedValues = records
+        .where((item) => selectedIds.contains(item.id))
+        .map((item) => item.selectionValue)
+        .toSet();
+    state = PrescriptionState(
+      items: records,
+      selectedIds: selectedIds,
+      selectedUploadValues: selectedValues.difference(matchedValues),
+      isBusy: isBusy,
+    );
+  }
+
+  Future<bool> _persist(
+    List<PrescriptionRecord> records,
+    String ownerId,
+  ) async {
+    final preferences = await SharedPreferences.getInstance();
+    return preferences.setString(
+      _storageKeyFor(ownerId),
+      _encodeLocalRecords(records),
+    );
+  }
+
+  String _encodeLocalRecords(List<PrescriptionRecord> records) {
+    return jsonEncode(
+      records
+          .map(
+            (item) => {
+              'id': item.id,
+              'file_name': item.fileName,
+              'file_url': item.fileUrl,
+              'is_local': true,
+            },
+          )
+          .toList(),
+    );
+  }
+
+  List<PrescriptionRecord> _decodeLocalRecords(String stored) {
+    return (jsonDecode(stored) as List<dynamic>).map((item) {
+      final json = Map<String, dynamic>.from(item as Map);
+      json['is_local'] = true;
+      return PrescriptionRecord.fromJson(json);
+    }).toList();
+  }
+
+  String _apiMessage(Object error) => error is ApiException
+      ? error.message
+      : 'Unable to update prescriptions. Please try again.';
+
+  PrescriptionRecord? _recordById(String id) {
+    for (final item in state.items) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  Future<void> _deleteLocalCopies(List<PrescriptionRecord> records) async {
+    for (final record in records) {
+      final path = record.fileUrl;
+      if (path == null || path.isEmpty) continue;
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    }
+  }
+
+  String get _storageOwnerId {
+    return _ownerId(_ref.read(authStateProvider).user?.id);
+  }
+
+  String _storageKeyFor(String ownerId) => '$_storageKeyPrefix.$ownerId';
+
+  String _ownerId(String? userId) {
+    final trimmed = userId?.trim();
+    final value = trimmed == null || trimmed.isEmpty ? 'guest' : trimmed;
+    return value.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+  }
+
+  String? _ensureLocalOwner() {
+    if (_ref.read(liveApiEnabledProvider)) return null;
+    final ownerId = _storageOwnerId;
+    if (_loadedOwnerId != null && _loadedOwnerId != ownerId) {
+      state = const PrescriptionState();
+    }
+    _loadedOwnerId = ownerId;
+    return ownerId;
+  }
+
+  bool _isCurrentOwner(String ownerId) => _storageOwnerId == ownerId;
+}
+
+class _PrescriptionStorageException implements Exception {
+  final String message;
+
+  const _PrescriptionStorageException(this.message);
+}
+
+Object? _prescriptionMediaValue(Map<String, dynamic> json) {
+  const keys = [
+    'file_url',
+    'fileUrl',
+    'prescription_url',
+    'prescriptionUrl',
+    'prescription_image_url',
+    'prescriptionImageUrl',
+    'prescription_path',
+    'prescriptionPath',
+    'prescription_image_path',
+    'prescriptionImagePath',
+    'image_url',
+    'imageUrl',
+    'image_path',
+    'imagePath',
+    'path',
+    'url',
+    'file',
+    'image',
+    'prescription_file',
+    'prescriptionFile',
+    'prescription_image',
+    'prescriptionImage',
+    'prescription',
+    'media',
+    'attachment',
+  ];
+  for (final key in keys) {
+    final value = _unwrapPrescriptionMedia(json[key]);
+    if (value != null) return value;
+  }
+  return null;
+}
+
+Object? _unwrapPrescriptionMedia(Object? value) {
+  if (value is String) return value.trim().isEmpty ? null : value.trim();
+  if (value is List) {
+    for (final item in value) {
+      final media = _unwrapPrescriptionMedia(item);
+      if (media != null) return media;
+    }
+  }
+  if (value is Map) {
+    return _prescriptionMediaValue(asJsonMap(value));
+  }
+  return null;
+}
+
+String? _prescriptionFileName(String? rawUrl) {
+  final value = rawUrl?.trim() ?? '';
+  if (value.isEmpty) return null;
+  final uri = Uri.tryParse(value);
+  final path = uri?.path.isNotEmpty == true
+      ? uri!.path
+      : value.split('?').first;
+  final segments = path.split(RegExp(r'[/\\]'));
+  final name = segments.isEmpty ? '' : segments.last.trim();
+  return name.isEmpty ? null : Uri.decodeComponent(name);
+}

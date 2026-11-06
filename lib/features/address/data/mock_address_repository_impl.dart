@@ -105,6 +105,11 @@ class MockAddressRepositoryImpl implements AddressRepository {
     'pickupPoint': address.pickupPoint,
     'extraInfo': address.extraInfo,
     'isActive': address.isActive,
+    'divisionId': address.divisionId,
+    'districtId': address.districtId,
+    'thanaId': address.thanaId,
+    'areaId': address.areaId,
+    'zoneId': address.zoneId,
   };
 
   AddressModel _addressFromJson(Map<String, dynamic> json) => AddressModel(
@@ -118,6 +123,11 @@ class MockAddressRepositoryImpl implements AddressRepository {
     pickupPoint: json['pickupPoint'] as String,
     extraInfo: json['extraInfo'] as String?,
     isActive: json['isActive'] as bool? ?? false,
+    divisionId: json['divisionId'] as String?,
+    districtId: json['districtId'] as String?,
+    thanaId: json['thanaId'] as String?,
+    areaId: json['areaId'] as String?,
+    zoneId: json['zoneId'] as String?,
   );
 
   @override
@@ -181,6 +191,9 @@ class MockAddressRepositoryImpl implements AddressRepository {
   }
 
   @override
+  Future<String?> getZoneIdForArea(String areaId) async => 'mock_zone';
+
+  @override
   Future<List<AddressModel>> getSavedAddresses() async {
     await _ensureLoaded();
     await Future.delayed(const Duration(milliseconds: 100));
@@ -239,4 +252,10 @@ class MockAddressRepositoryImpl implements AddressRepository {
     }
     await _persist();
   }
+
+  @override
+  Future<void> syncGuestAddress({
+    required String defaultName,
+    required String defaultPhone,
+  }) async {}
 }

@@ -17,15 +17,14 @@ class RegisterPage extends ConsumerStatefulWidget {
 }
 
 class _RegisterPageState extends ConsumerState<RegisterPage> {
-  final _firstNameController = TextEditingController(text: 'Fazle');
-  final _lastNameController = TextEditingController(text: 'Rabbi');
+  final _fullNameController = TextEditingController(text: 'Fazle Rabbi');
   final _phoneController = TextEditingController(text: '01616815056');
   final _passwordController = TextEditingController(text: 'password123');
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
-    _firstNameController.dispose();
-    _lastNameController.dispose();
+    _fullNameController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -72,24 +71,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             ),
             const SizedBox(height: AppSpacing.spaceXxl),
 
-            Row(
-              children: [
-                Expanded(
-                  child: AppTextField(
-                    label: 'First Name',
-                    hintText: 'Fazle',
-                    controller: _firstNameController,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.spaceMd),
-                Expanded(
-                  child: AppTextField(
-                    label: 'Last Name',
-                    hintText: 'Rabbi',
-                    controller: _lastNameController,
-                  ),
-                ),
-              ],
+            AppTextField(
+              label: 'Full Name',
+              hintText: 'Fazle Rabbi',
+              controller: _fullNameController,
             ),
             const SizedBox(height: AppSpacing.spaceMd),
 
@@ -106,31 +91,73 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               label: 'Password',
               hintText: '••••••••',
               controller: _passwordController,
-              obscureText: true,
+              obscureText: _obscurePassword,
               prefixIcon: const Icon(Icons.lock_outline_rounded),
+              suffixIcon: IconButton(
+                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+              ),
             ),
             const SizedBox(height: AppSpacing.spaceXl),
+
+            if (authState.errorMessage != null) ...[
+              Text(
+                authState.errorMessage!,
+                textAlign: TextAlign.center,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.statusCancelledForeground,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+            ],
 
             AppButton(
               label: 'Create Account',
               isLoading: authState.isLoading,
-              onPressed: () async {
-                final success = await ref
-                    .read(authStateProvider.notifier)
-                    .register(
-                      _firstNameController.text.trim(),
-                      _lastNameController.text.trim(),
-                      _phoneController.text.trim(),
-                      _passwordController.text.trim(),
-                    );
-                if (success && context.mounted) {
-                  context.goNamed(RouteNames.home);
-                }
-              },
+              onPressed: _register,
             ),
           ],
         ),
       ),
     );
+  }
+
+  bool _validateBaseFields() {
+    if (_fullNameController.text.trim().isEmpty ||
+        _phoneController.text.trim().isEmpty ||
+        _passwordController.text.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Complete all fields and use at least 6 password characters.',
+          ),
+        ),
+      );
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _register() async {
+    if (!_validateBaseFields()) return;
+    final names = _fullNameController.text.trim().split(RegExp(r'\s+'));
+    final firstName = names.first;
+    final lastName = names.length > 1 ? names.sublist(1).join(' ') : '';
+    final success = await ref
+        .read(authStateProvider.notifier)
+        .register(
+          firstName,
+          lastName,
+          _phoneController.text.trim(),
+          _passwordController.text,
+          '',
+        );
+    if (success && mounted) context.goNamed(RouteNames.home);
   }
 }

@@ -147,7 +147,15 @@ class AppModalSheet extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(title, style: AppTypography.h3),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.h3,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.spaceSm),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(

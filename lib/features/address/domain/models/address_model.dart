@@ -1,8 +1,9 @@
 class LocationItem {
   final String id;
   final String name;
+  final String? parentId;
 
-  const LocationItem({required this.id, required this.name});
+  const LocationItem({required this.id, required this.name, this.parentId});
 }
 
 class AddressModel {
@@ -16,6 +17,11 @@ class AddressModel {
   final String pickupPoint;
   final String? extraInfo;
   final bool isActive;
+  final String? divisionId;
+  final String? districtId;
+  final String? thanaId;
+  final String? areaId;
+  final String? zoneId;
 
   const AddressModel({
     required this.id,
@@ -28,6 +34,11 @@ class AddressModel {
     required this.pickupPoint,
     this.extraInfo,
     this.isActive = false,
+    this.divisionId,
+    this.districtId,
+    this.thanaId,
+    this.areaId,
+    this.zoneId,
   });
 
   String get fullAddressText =>
@@ -44,6 +55,11 @@ class AddressModel {
     String? pickupPoint,
     String? extraInfo,
     bool? isActive,
+    String? divisionId,
+    String? districtId,
+    String? thanaId,
+    String? areaId,
+    String? zoneId,
   }) {
     return AddressModel(
       id: id ?? this.id,
@@ -56,6 +72,11 @@ class AddressModel {
       pickupPoint: pickupPoint ?? this.pickupPoint,
       extraInfo: extraInfo ?? this.extraInfo,
       isActive: isActive ?? this.isActive,
+      divisionId: divisionId ?? this.divisionId,
+      districtId: districtId ?? this.districtId,
+      thanaId: thanaId ?? this.thanaId,
+      areaId: areaId ?? this.areaId,
+      zoneId: zoneId ?? this.zoneId,
     );
   }
 }

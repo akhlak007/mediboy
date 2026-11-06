@@ -34,10 +34,10 @@ class OrderDetailPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0.5,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () {
             if (Navigator.canPop(context)) {
               context.pop();
@@ -48,9 +48,8 @@ class OrderDetailPage extends ConsumerWidget {
         ),
         title: Text(
           'Order Details ($orderNumber)',
-          style: const TextStyle(
-            color: Color(0xFF0F172A),
-            fontSize: 18,
+          style: AppTypography.h3.copyWith(
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
           ),
         ),

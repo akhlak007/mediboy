@@ -17,8 +17,9 @@ class LoginPage extends ConsumerStatefulWidget {
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
-  final _phoneController = TextEditingController(text: '01616815056');
-  final _passwordController = TextEditingController(text: 'password123');
+  final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -70,7 +71,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
             AppTextField(
               label: 'Phone Number',
-              hintText: '01616815056',
+              hintText: 'Enter phone number',
               controller: _phoneController,
               keyboardType: TextInputType.phone,
               prefixIcon: const Icon(Icons.phone_outlined),
@@ -81,10 +82,27 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               label: 'Password',
               hintText: '••••••••',
               controller: _passwordController,
-              obscureText: true,
+              obscureText: _obscurePassword,
               prefixIcon: const Icon(Icons.lock_outline_rounded),
+              suffixIcon: IconButton(
+                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+              ),
             ),
-            const SizedBox(height: AppSpacing.spaceLg),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => context.pushNamed(RouteNames.resetPassword),
+                child: const Text('Forgot Password?'),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.spaceSm),
 
             if (authState.errorMessage != null) ...[
               Text(

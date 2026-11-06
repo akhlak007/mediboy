@@ -54,7 +54,6 @@ class ProductCard extends StatelessWidget {
                   style: AppTypography.caption.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,
-                    fontSize: 10,
                   ),
                 ),
               ),
@@ -71,9 +70,11 @@ class ProductCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.spaceSm),
             // Title & Strength
             Text(
-              product.name,
-              style: AppTypography.h4.copyWith(fontSize: 14),
-              maxLines: 1,
+              product.catalogTitle,
+              style: AppTypography.bodyMedium.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             // Form (Tablet / Capsule)

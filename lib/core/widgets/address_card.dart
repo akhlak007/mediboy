@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../../features/address/domain/models/address_model.dart';
+
+final _invisibleDisplayCharacters = RegExp(r'[\u200B-\u200D\u2060\uFEFF]');
+
+String _cleanDisplayValue(String? value) =>
+    (value ?? '').replaceAll(_invisibleDisplayCharacters, '').trim();
 
 class AddressCard extends StatelessWidget {
   final AddressModel address;
@@ -20,6 +26,19 @@ class AddressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isActive = address.isActive;
+    final addressText = [
+      address.pickupPoint,
+      address.area,
+      address.thana,
+      address.district,
+      address.division,
+    ].map(_cleanDisplayValue).where((value) => value.isNotEmpty).join(', ');
+    final detailRows = <(String, String)>[
+      ('Name', _cleanDisplayValue(address.fullName)),
+      ('Contact', _cleanDisplayValue(address.contactNumber)),
+      ('Address', addressText),
+    ].where((row) => row.$2.isNotEmpty).toList(growable: false);
+    final note = _cleanDisplayValue(address.extraInfo);
 
     return GestureDetector(
       onTap: isActive ? null : onSelectActive,
@@ -28,7 +47,7 @@ class AddressCard extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isActive ? AppColors.primary : const Color(0xFFE2E8F0),
+            color: isActive ? AppColors.primary : AppColors.border,
             width: isActive ? 1.5 : 1.0,
           ),
           boxShadow: isActive
@@ -41,7 +60,7 @@ class AddressCard extends StatelessWidget {
                 ]
               : [
                   const BoxShadow(
-                    color: Color(0x0A0F172A),
+                    color: AppColors.shadowSoft,
                     blurRadius: 4,
                     offset: Offset(0, 2),
                   ),
@@ -62,7 +81,7 @@ class AddressCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
+                      color: AppColors.statusDeliveredBg,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -71,7 +90,7 @@ class AddressCard extends StatelessWidget {
                         Icon(
                           Icons.check_rounded,
                           size: 14,
-                          color: Color(0xFF16A34A),
+                          color: AppColors.statusDeliveredForeground,
                         ),
                         SizedBox(width: 4),
                         Text(
@@ -79,7 +98,7 @@ class AddressCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF16A34A),
+                            color: AppColors.statusDeliveredForeground,
                           ),
                         ),
                       ],
@@ -102,7 +121,7 @@ class AddressCard extends StatelessWidget {
                         child: Icon(
                           Icons.check_rounded,
                           size: 18,
-                          color: Color(0xFF16A34A),
+                          color: AppColors.statusDeliveredForeground,
                         ),
                       ),
                     InkWell(
@@ -116,7 +135,7 @@ class AddressCard extends StatelessWidget {
                         child: Icon(
                           Icons.edit_outlined,
                           size: 18,
-                          color: Color(0xFF64748B),
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -132,7 +151,7 @@ class AddressCard extends StatelessWidget {
                         child: Icon(
                           Icons.delete_outline_rounded,
                           size: 18,
-                          color: Color(0xFF64748B),
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -140,81 +159,52 @@ class AddressCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            if (detailRows.isNotEmpty || note.isNotEmpty)
+              const SizedBox(height: AppSpacing.spaceMd),
 
-            // Content Rows: Name, Contact, Address
-            RichText(
-              text: TextSpan(
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF0F172A),
-                  height: 1.4,
-                ),
-                children: [
-                  const TextSpan(
-                    text: 'Name: ',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  TextSpan(text: address.fullName),
-                ],
+            for (var index = 0; index < detailRows.length; index++) ...[
+              if (index > 0) const SizedBox(height: AppSpacing.spaceXs),
+              _AddressDetailRow(
+                label: detailRows[index].$1,
+                value: detailRows[index].$2,
               ),
-            ),
-            const SizedBox(height: 4),
-            RichText(
-              text: TextSpan(
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF0F172A),
-                  height: 1.4,
-                ),
-                children: [
-                  const TextSpan(
-                    text: 'Contact: ',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  TextSpan(text: address.contactNumber),
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
-            RichText(
-              text: TextSpan(
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF0F172A),
-                  height: 1.4,
-                ),
-                children: [
-                  const TextSpan(
-                    text: 'Address: ',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  TextSpan(text: address.fullAddressText),
-                ],
-              ),
-            ),
-            if (address.extraInfo != null && address.extraInfo!.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              RichText(
-                text: TextSpan(
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF64748B),
-                    height: 1.4,
-                  ),
-                  children: [
-                    const TextSpan(
-                      text: 'Note: ',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    TextSpan(text: address.extraInfo),
-                  ],
-                ),
-              ),
+            ],
+            if (note.isNotEmpty) ...[
+              if (detailRows.isNotEmpty)
+                const SizedBox(height: AppSpacing.spaceXs),
+              _AddressDetailRow(label: 'Note', value: note, secondary: true),
             ],
           ],
         ),
       ),
     );
   }
+}
+
+class _AddressDetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool secondary;
+
+  const _AddressDetailRow({
+    required this.label,
+    required this.value,
+    this.secondary = false,
+  });
+
+  @override
+  Widget build(BuildContext context) => RichText(
+    text: TextSpan(
+      style: AppTypography.bodySmall.copyWith(
+        color: secondary ? AppColors.textSecondary : AppColors.textPrimary,
+      ),
+      children: [
+        TextSpan(
+          text: '$label: ',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        TextSpan(text: value),
+      ],
+    ),
+  );
 }

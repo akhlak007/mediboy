@@ -192,9 +192,7 @@ class _OffersHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.ordersHeader,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.25),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
               ),
               child: const Icon(
                 Icons.chevron_left_rounded,
@@ -239,10 +237,7 @@ class _ComingSoonHeroCard extends StatelessWidget {
   final bool isNotified;
   final VoidCallback onNotify;
 
-  const _ComingSoonHeroCard({
-    required this.isNotified,
-    required this.onNotify,
-  });
+  const _ComingSoonHeroCard({required this.isNotified, required this.onNotify});
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +297,9 @@ class _ComingSoonHeroCard extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.statusOnTheWayForeground.withValues(alpha: 0.15),
+                  color: AppColors.statusOnTheWayForeground.withValues(
+                    alpha: 0.15,
+                  ),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
                 ),
@@ -340,9 +337,15 @@ class _ComingSoonHeroCard extends StatelessWidget {
 
           // Notification CTA Button
           AppButton(
-            label: isNotified ? 'Notification Enabled ✓' : 'Notify Me When Available',
-            icon: isNotified ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
-            variant: isNotified ? AppButtonVariant.secondary : AppButtonVariant.primary,
+            label: isNotified
+                ? 'Notification Enabled ✓'
+                : 'Notify Me When Available',
+            icon: isNotified
+                ? Icons.notifications_active_rounded
+                : Icons.notifications_none_rounded,
+            variant: isNotified
+                ? AppButtonVariant.secondary
+                : AppButtonVariant.primary,
             onPressed: isNotified ? null : onNotify,
           ),
         ],
@@ -388,10 +391,7 @@ class _UpcomingFeatureCard extends StatelessWidget {
           Container(
             width: 42,
             height: 42,
-            decoration: BoxDecoration(
-              color: iconBg,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
             child: Icon(icon, size: 22, color: iconColor),
           ),
           const SizedBox(width: AppSpacing.spaceMd),
@@ -411,7 +411,10 @@ class _UpcomingFeatureCard extends StatelessWidget {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceSecondary,
                         borderRadius: BorderRadius.circular(6),

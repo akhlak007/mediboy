@@ -6,6 +6,8 @@ class UserModel {
   final double walletBalance;
   final String? bloodGroup;
   final bool willingToDonateBlood;
+  final String? email;
+  final String? referenceCode;
 
   const UserModel({
     required this.id,
@@ -15,6 +17,8 @@ class UserModel {
     this.walletBalance = 120.00,
     this.bloodGroup = 'O+',
     this.willingToDonateBlood = true,
+    this.email,
+    this.referenceCode,
   });
 
   String get fullName => '$firstName $lastName'.trim();
@@ -27,6 +31,8 @@ class UserModel {
     double? walletBalance,
     String? bloodGroup,
     bool? willingToDonateBlood,
+    String? email,
+    String? referenceCode,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -36,6 +42,8 @@ class UserModel {
       walletBalance: walletBalance ?? this.walletBalance,
       bloodGroup: bloodGroup ?? this.bloodGroup,
       willingToDonateBlood: willingToDonateBlood ?? this.willingToDonateBlood,
+      email: email ?? this.email,
+      referenceCode: referenceCode ?? this.referenceCode,
     );
   }
 }

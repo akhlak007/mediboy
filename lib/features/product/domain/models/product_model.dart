@@ -1,4 +1,8 @@
+enum ProductCategory { medicine, babyCare, skinCare }
+
 class ProductModel {
+  static const int maxSafeCartIncrement = 90071992547409;
+
   final String id;
   final String name;
   final String strength;
@@ -11,6 +15,13 @@ class ProductModel {
   final bool isOtc;
   final String description;
   final String? imageUrl;
+  final ProductCategory category;
+  final bool isColdChain;
+  final Map<String, String> clinicalSections;
+  final int cartIncrement;
+  final String cartText;
+
+  final bool? requiresPrescription;
 
   const ProductModel({
     required this.id,
@@ -25,5 +36,61 @@ class ProductModel {
     this.isOtc = true,
     required this.description,
     this.imageUrl,
+    this.category = ProductCategory.medicine,
+    this.requiresPrescription = false,
+    this.isColdChain = false,
+    this.clinicalSections = const {},
+    this.cartIncrement = 1,
+    this.cartText = '',
   });
+
+  String get dosageForm => form;
+
+  String get brandName {
+    final normalizedName = name.trim();
+    final normalizedStrength = strength.trim();
+    if (normalizedStrength.isEmpty) return normalizedName;
+    if (normalizedName.toLowerCase().endsWith(
+      normalizedStrength.toLowerCase(),
+    )) {
+      return normalizedName
+          .substring(0, normalizedName.length - normalizedStrength.length)
+          .trim();
+    }
+    return normalizedName;
+  }
+
+  String get brandAndStrength =>
+      [brandName, strength.trim()].where((value) => value.isNotEmpty).join(' ');
+
+  String get catalogTitle => [
+    brandAndStrength,
+    form.trim(),
+  ].where((value) => value.isNotEmpty).join(' ');
+
+  double? get offerPrice => price < mrp ? price : null;
+
+  static int normalizeCartIncrement(int? value) {
+    if (value == null || value <= 0 || value > maxSafeCartIncrement) return 1;
+    return value;
+  }
+
+  int get effectiveCartIncrement => normalizeCartIncrement(cartIncrement);
+
+  String get cartUnitLabel {
+    final configured = cartText.trim();
+    return configured.isNotEmpty ? configured : form.trim();
+  }
+
+  List<int> get cartQuantityOptions {
+    final increment = effectiveCartIncrement;
+    return List<int>.generate(
+      100,
+      (index) => (index + 1) * increment,
+      growable: false,
+    );
+  }
+
+  String cartQuantityLabel(int quantity) =>
+      cartUnitLabel.isEmpty ? '$quantity' : '$quantity $cartUnitLabel';
 }

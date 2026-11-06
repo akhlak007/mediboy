@@ -94,6 +94,7 @@ class DesignSystemPage extends StatelessWidget {
                 address: 'BB. Road Dhaka Narayanganj Link Road',
                 hours: '10 Am-12 PM',
                 eta: '45 min',
+                distanceKm: 1.4,
               ),
             ),
             const SizedBox(height: AppSpacing.spaceMd),

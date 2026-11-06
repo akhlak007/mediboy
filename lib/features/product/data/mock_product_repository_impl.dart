@@ -1,4 +1,5 @@
 import '../domain/models/product_model.dart';
+import '../domain/models/product_section_model.dart';
 import '../domain/repositories/product_repository.dart';
 
 class MockProductRepositoryImpl implements ProductRepository {
@@ -44,6 +45,7 @@ class MockProductRepositoryImpl implements ProductRepository {
       price: 10.00,
       mrp: 12.00,
       isOtc: false,
+      requiresPrescription: true,
       description:
           'Sertal 100 mg Tablet is a selective serotonin reuptake inhibitor (SSRI) used for therapeutic mood stabilization.',
       imageUrl: 'assets/images/medicine.png',
@@ -59,6 +61,7 @@ class MockProductRepositoryImpl implements ProductRepository {
       price: 3.05,
       mrp: 4.50,
       isOtc: false,
+      requiresPrescription: true,
       description:
           'Sertal 25 mg Tablet is used for initial low-dose treatment of anxiety and depressive disorders.',
       imageUrl: 'assets/images/medicine.png',
@@ -153,12 +156,100 @@ class MockProductRepositoryImpl implements ProductRepository {
           'Ceevit chewable tablets boost immunity, prevent Vitamin C deficiency, and aid in wound healing and tissue repair.',
       imageUrl: 'assets/images/medicine.png',
     ),
+    ProductModel(
+      id: 'baby_1',
+      name: 'Gentle Baby Lotion',
+      strength: '100 ml',
+      form: 'Baby care',
+      packSize: '100 ml bottle',
+      genericName: 'Daily moisturizing lotion',
+      manufacturer: 'Mediboy Care',
+      price: 220.00,
+      mrp: 250.00,
+      description:
+          'A gentle everyday moisturizing lotion from the local mock catalogue.',
+      imageUrl: 'assets/images/dummy_medicine.png',
+      category: ProductCategory.babyCare,
+    ),
+    ProductModel(
+      id: 'baby_2',
+      name: 'Soft Baby Wipes',
+      strength: '80 pcs',
+      form: 'Baby care',
+      packSize: '80 wipes in a pack',
+      genericName: 'Fragrance-free baby wipes',
+      manufacturer: 'Mediboy Care',
+      price: 180.00,
+      mrp: 210.00,
+      description:
+          'Soft fragrance-free wipes from the local mock baby-care catalogue.',
+      imageUrl: 'assets/images/dummy_medicine.png',
+      category: ProductCategory.babyCare,
+    ),
+    ProductModel(
+      id: 'skin_1',
+      name: 'Daily Face Wash',
+      strength: '100 ml',
+      form: 'Skin care',
+      packSize: '100 ml tube',
+      genericName: 'Gentle facial cleanser',
+      manufacturer: 'Mediboy Care',
+      price: 260.00,
+      mrp: 295.00,
+      description:
+          'A gentle daily cleanser from the local mock skin-care catalogue.',
+      imageUrl: 'assets/images/dummy_medicine.png',
+      category: ProductCategory.skinCare,
+    ),
+    ProductModel(
+      id: 'skin_2',
+      name: 'Hydrating Moisturizer',
+      strength: '50 g',
+      form: 'Skin care',
+      packSize: '50 g jar',
+      genericName: 'Daily facial moisturizer',
+      manufacturer: 'Mediboy Care',
+      price: 340.00,
+      mrp: 380.00,
+      description:
+          'A lightweight moisturizer from the local mock skin-care catalogue.',
+      imageUrl: 'assets/images/dummy_medicine.png',
+      category: ProductCategory.skinCare,
+    ),
   ];
 
   @override
   Future<List<ProductModel>> getPopularProducts() async {
     await Future.delayed(const Duration(milliseconds: 150));
     return _products;
+  }
+
+  @override
+  Future<List<ProductSectionModel>> getHomeSections() async {
+    await Future.delayed(const Duration(milliseconds: 150));
+    return [
+      ProductSectionModel(
+        id: 'popular',
+        title: 'Popular Products',
+        products: _products
+            .where((product) => product.category == ProductCategory.medicine)
+            .toList(),
+      ),
+      ProductSectionModel(
+        id: 'baby-care',
+        title: 'Baby Care',
+        products: _products
+            .where((product) => product.category == ProductCategory.babyCare)
+            .toList(),
+      ),
+      ProductSectionModel(
+        id: 'skin-care',
+        title: 'Skin Care',
+        products: _products
+            .where((product) => product.category == ProductCategory.skinCare)
+            .toList(),
+      ),
+    ];
   }
 
   @override

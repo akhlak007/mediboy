@@ -1,0 +1,219 @@
+import 'package:intl/intl.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/json_utils.dart';
+import '../../cart/data/commerce_api_service.dart';
+import '../../pharmacy/domain/models/pharmacy_model.dart';
+import '../../product/domain/models/product_model.dart';
+import '../domain/models/order_model.dart';
+import '../domain/repositories/order_repository.dart';
+
+class ApiOrderRepositoryImpl implements OrderRepository {
+  final CommerceApiService _commerce;
+
+  const ApiOrderRepositoryImpl({required CommerceApiService commerce})
+    : _commerce = commerce;
+
+  @override
+  Future<List<OrderModel>> getOrders({
+    OrderStatus? filterStatus,
+    String? searchQuery,
+  }) async {
+    var orders = (await _commerce.orders()).map(_fromJson).toList();
+    if (filterStatus != null) {
+      orders = orders.where((order) => order.status == filterStatus).toList();
+    }
+    if (searchQuery?.trim().isNotEmpty ?? false) {
+      final query = searchQuery!.trim().toLowerCase();
+      orders = orders
+          .where((order) => order.orderNumber.toLowerCase().contains(query))
+          .toList();
+    }
+    return orders;
+  }
+
+  @override
+  Future<OrderModel?> getOrderByNumber(String orderNumber) async {
+    final normalized = orderNumber.replaceFirst('#', '');
+    for (final order in await getOrders()) {
+      if (order.orderNumber.replaceFirst('#', '') == normalized) return order;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> cancelOrder(String orderNumber) async {
+    final order = await getOrderByNumber(orderNumber);
+    if (order == null) throw const ApiException('Order not found.');
+    if (order.status != OrderStatus.pending) {
+      throw const ApiException('Only pending orders can be cancelled.');
+    }
+    await _commerce.cancelOrder(
+      order.serverId ?? order.orderNumber.replaceFirst('#', ''),
+    );
+  }
+
+  @override
+  Future<void> updateOrderStatus(String orderNumber, OrderStatus status) {
+    throw const ApiException('Customers cannot directly update order status.');
+  }
+
+  @override
+  Future<void> issueRefund(String orderNumber) {
+    throw const ApiException('Refunds are managed by Mediboy support.');
+  }
+
+  @override
+  Future<void> completePrepaidPayment(String orderNumber) {
+    throw const ApiException(
+      'Online payment is unavailable in the frontend-only build.',
+    );
+  }
+
+  @override
+  Future<OrderModel> createOrder({
+    required List<OrderItemModel> items,
+    required PaymentMethod paymentMethod,
+    required String deliveryAddress,
+    required PharmacyModel pharmacy,
+    required double deliveryFee,
+  }) async {
+    throw const ApiException(
+      'Select an API-priced pharmacy, delivery service, wallet amount, and '
+      'required prescriptions before placing the order.',
+    );
+  }
+
+  OrderModel _fromJson(Map<String, dynamic> json) {
+    final pharmacyJson = json['pharmacy'] is Map
+        ? asJsonMap(json['pharmacy'])
+        : <String, dynamic>{};
+    final deliveryJson = json['delivery_to'] is Map
+        ? asJsonMap(json['delivery_to'])
+        : <String, dynamic>{};
+    final itemRows = json['order_items'] is List
+        ? asJsonList(json['order_items'])
+        : const <dynamic>[];
+    final created = DateTime.tryParse(
+      stringValue(json['created_at'] ?? json['orderDate']),
+    );
+    return OrderModel(
+      serverId: _optionalString(json['id']),
+      orderNumber: stringValue(
+        json['orderNo'] ?? json['order_number'] ?? json['id'],
+      ),
+      date: created == null
+          ? stringValue(json['orderDate'] ?? json['date'])
+          : DateFormat('dd MMM yyyy').format(created.toLocal()),
+      time: created == null
+          ? stringValue(json['time'])
+          : DateFormat('hh:mm a').format(created.toLocal()),
+      status: _status(json['status']),
+      paymentStatus: _paymentStatus(json['payment_status']),
+      paymentMethod: _payment(json['payment_method']),
+      grandTotal: doubleValue(json['grand_total'] ?? json['grandTotal']),
+      pharmacy: PharmacyModel(
+        id: stringValue(pharmacyJson['id'] ?? json['pharmacy_id']),
+        name: stringValue(
+          pharmacyJson['pharmacyName'] ?? pharmacyJson['name'],
+          fallback: 'Mediboy Pharmacy',
+        ),
+        rating: 0,
+        address: stringValue(
+          pharmacyJson['placeDetails'] ?? pharmacyJson['address'],
+        ),
+        hours: '',
+        eta: '',
+        distanceKm: 0,
+        imageUrl: pharmacyJson['pharmacy_cover_image_path']?.toString(),
+      ),
+      items: itemRows.map((row) => _item(asJsonMap(row))).toList(),
+      customerName: stringValue(
+        deliveryJson['deliveryTo'] ?? json['customer_name'],
+        fallback: 'Mediboy Customer',
+      ),
+      deliveryAddress: stringValue(
+        deliveryJson['deliveryAddress'] ?? json['delivery_address'],
+      ),
+      assignedDeliveryPerson: stringValue(
+        json['assigned_delivery_person'],
+        fallback: 'Not assigned',
+      ),
+    );
+  }
+
+  OrderItemModel _item(Map<String, dynamic> json) {
+    final productJson = json['product'] is Map
+        ? asJsonMap(json['product'])
+        : <String, dynamic>{};
+    final rxValue =
+        productJson['prescription_item'] ?? productJson['prescription'];
+    final rx = rxValue == null ? null : boolValue(rxValue);
+    final price = doubleValue(
+      json['pharmacy_unit_price'] ?? json['unit_price'] ?? json['mrp'],
+    );
+    return OrderItemModel(
+      product: ProductModel(
+        id: stringValue(productJson['id'] ?? json['product_id']),
+        name: stringValue(productJson['productName'] ?? productJson['name']),
+        strength: stringValue(productJson['quantity']),
+        form: stringValue(productJson['type']),
+        packSize: stringValue(productJson['unit_in_pack']),
+        genericName: stringValue(productJson['genericName']),
+        manufacturer: '',
+        price: price,
+        mrp: doubleValue(productJson['retail_max_price'] ?? json['mrp']),
+        isOtc: rx == false,
+        requiresPrescription: rx,
+        description: '',
+        imageUrl: productJson['product_cover_image_path']?.toString(),
+      ),
+      quantity: intValue(json['quantity'], fallback: 1),
+      unitPrice: price,
+    );
+  }
+
+  OrderStatus _status(Object? value) => switch (stringValue(
+    value,
+  ).toLowerCase().replaceAll(' ', '_')) {
+    'pending' => OrderStatus.pending,
+    'confirmed' => OrderStatus.confirmed,
+    'processing' => OrderStatus.processing,
+    'packed' => OrderStatus.packed,
+    'ready_for_pickup' => OrderStatus.readyForPickup,
+    'shipped' => OrderStatus.shipped,
+    'on_way' || 'on_the_way' || 'out_for_delivery' => OrderStatus.onTheWay,
+    'delivered' => OrderStatus.delivered,
+    'returned' => OrderStatus.returned,
+    'refunded' => OrderStatus.refunded,
+    'canceled' || 'cancelled' => OrderStatus.cancelled,
+    _ => throw ApiException('Unsupported order status: ${stringValue(value)}.'),
+  };
+
+  PaymentStatus _paymentStatus(Object? value) =>
+      switch (stringValue(value).toLowerCase()) {
+        'paid' => PaymentStatus.paid,
+        'partial' || 'partial_paid' => PaymentStatus.partial,
+        'failed' => PaymentStatus.failed,
+        'refunded' => PaymentStatus.refunded,
+        'chargeback' => PaymentStatus.chargeback,
+        'cancelled' || 'canceled' => PaymentStatus.cancelled,
+        _ => PaymentStatus.pending,
+      };
+
+  PaymentMethod _payment(Object? value) =>
+      switch (stringValue(value).toLowerCase()) {
+        'bkash' => PaymentMethod.bKash,
+        'nagad' => PaymentMethod.nagad,
+        'rocket' => PaymentMethod.rocket,
+        'card' || 'card_payment' => PaymentMethod.cardPayment,
+        'online' || 'online_payment' => PaymentMethod.online,
+        'cash' => PaymentMethod.cash,
+        _ => PaymentMethod.cashOnDelivery,
+      };
+
+  String? _optionalString(Object? value) {
+    final result = stringValue(value).trim();
+    return result.isEmpty ? null : result;
+  }
+}

@@ -1,4 +1,4 @@
-/// Utility functions for clean text formatting and word-boundary truncation.
+// Utility functions for clean text formatting and word-boundary truncation.
 
 /// Truncates [text] to approximately [maxLength] characters ending at a clean word
 /// or comma boundary with '...'. If [text] is shorter than or equal to [maxLength],
@@ -29,6 +29,8 @@ String truncateAtWordBoundary(String text, {int maxLength = 24}) {
   }
 
   // Slice at clean boundary and strip any trailing punctuation or whitespace
-  final cleanSlice = sub.substring(0, cutPoint).replaceAll(RegExp(r'[,.\-;\s]+$'), '');
+  final cleanSlice = sub
+      .substring(0, cutPoint)
+      .replaceAll(RegExp(r'[,.\-;\s]+$'), '');
   return '$cleanSlice...';
 }

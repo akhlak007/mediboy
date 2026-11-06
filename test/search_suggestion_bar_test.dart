@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediboy/core/providers/repository_providers.dart';
 import 'package:mediboy/core/widgets/search/search_suggestion_bar.dart';
+import 'package:mediboy/features/product/data/mock_product_repository_impl.dart';
 
 void main() {
   testWidgets('hint uses a continuous opaque vertical transition', (
@@ -77,5 +79,29 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('suggestions show web product identity without prices', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          productRepositoryProvider.overrideWithValue(
+            MockProductRepositoryImpl(),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: SearchSuggestionBar())),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Sergel');
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Sergel 20 mg'), findsOneWidget);
+    expect(find.text('Capsule'), findsWidgets);
+    expect(find.text('Healthcare Pharmaceuticals Ltd.'), findsWidgets);
+    expect(find.text('৳7.00'), findsNothing);
   });
 }

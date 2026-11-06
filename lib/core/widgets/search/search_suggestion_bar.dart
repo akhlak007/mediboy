@@ -6,10 +6,8 @@ import '../../../app/router/route_names.dart';
 import '../../providers/repository_providers.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/app_colors.dart';
-import '../../utils/currency_formatter.dart';
 import '../../../features/product/domain/models/product_model.dart';
-
-import '../app_image.dart';
+import '../product_identity_row.dart';
 
 class SearchSuggestionBar extends ConsumerStatefulWidget {
   final String initialQuery;
@@ -193,7 +191,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
@@ -217,19 +215,19 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
 
   Widget _buildOverlayContent() {
     if (_isLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(20),
+      return Padding(
+        padding: const EdgeInsets.all(20),
         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       );
     }
 
     if (_suggestions.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(20),
+      return Padding(
+        padding: const EdgeInsets.all(20),
         child: Text(
           'No medicine suggestions found',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+          style: AppTypography.bodySmall,
         ),
       );
     }
@@ -240,15 +238,14 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
       itemCount: _suggestions.length,
       separatorBuilder: (_, __) => const Divider(
         height: 1,
-        color: Color(0xFFF1F5F9),
+        color: AppColors.surfaceSecondary,
         indent: 16,
         endIndent: 16,
       ),
       itemBuilder: (context, index) {
         final product = _suggestions[index];
-        final fullName = '${product.name} ${product.form}';
-
-        return InkWell(
+        return ProductIdentityRow(
+          product: product,
           onTap: () {
             _hideOverlay();
             _focusNode.unfocus();
@@ -257,71 +254,6 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
               pathParameters: {'id': product.id},
             );
           },
-          hoverColor: const Color(0xFFF8FAFC),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              children: [
-                // Thumbnail image container
-                Container(
-                  width: 44,
-                  height: 44,
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: AppImage(
-                    imageUrl: product.imageUrl,
-                    width: 44,
-                    height: 44,
-                    fit: BoxFit.contain,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                const SizedBox(width: 14),
-
-                // Name & Manufacturer
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        fullName,
-                        style: AppTypography.h4.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF1E293B),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        product.manufacturer,
-                        style: AppTypography.caption.copyWith(
-                          fontSize: 11,
-                          color: const Color(0xFF64748B),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        CurrencyFormatter.format(product.price),
-                        style: AppTypography.bodySmall.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         );
       },
     );
@@ -337,9 +269,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: _focusNode.hasFocus
-                ? AppColors.primary
-                : const Color(0xFFE2E8F0),
+            color: _focusNode.hasFocus ? AppColors.primary : AppColors.border,
             width: 1.2,
           ),
           boxShadow: [
@@ -364,7 +294,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
               padding: EdgeInsets.only(left: 12, right: 8),
               child: Icon(
                 Icons.search_rounded,
-                color: Color(0xFF64748B),
+                color: AppColors.textSecondary,
                 size: 22,
               ),
             ),
@@ -415,7 +345,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
                                   'Search "${_hintKeywords[index]}"',
                                   key: ValueKey<int>(index),
                                   style: const TextStyle(
-                                    color: Color(0xFF64748B),
+                                    color: AppColors.textSecondary,
                                     fontSize: 14,
                                     fontWeight: FontWeight.w400,
                                   ),
@@ -435,7 +365,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
                     focusNode: _focusNode,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Color(0xFF1E293B),
+                      color: AppColors.textPrimary,
                       fontWeight: FontWeight.w400,
                     ),
                     decoration: const InputDecoration(
@@ -476,7 +406,7 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
                 icon: const Icon(
                   Icons.close_rounded,
                   size: 18,
-                  color: Color(0xFF94A3B8),
+                  color: AppColors.textMuted,
                 ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -485,17 +415,13 @@ class _SearchSuggestionBarState extends ConsumerState<SearchSuggestionBar> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 1,
-                    height: 18,
-                    color: const Color(0xFFE2E8F0),
-                  ),
+                  Container(width: 1, height: 18, color: AppColors.border),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 10),
                     child: Icon(
                       Icons.mic_none_rounded,
                       size: 20,
-                      color: Color(0xFF64748B),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],

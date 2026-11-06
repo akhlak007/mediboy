@@ -11,6 +11,7 @@ class MockOrderRepositoryImpl implements OrderRepository {
     address: 'BB. Road Dhaka Narayanganj Link Road',
     hours: '10 Am-12 PM',
     eta: '45 min',
+    distanceKm: 1.4,
   );
 
   static const ProductModel _sergel = ProductModel(
@@ -69,6 +70,12 @@ class MockOrderRepositoryImpl implements OrderRepository {
       paymentStatus: PaymentStatus.pending,
       paymentMethod: PaymentMethod.cashOnDelivery,
       grandTotal: 350.00,
+      mrpTotal: 400,
+      offerTotal: 80,
+      deliveryFee: 30,
+      requiredPrepaid: true,
+      prepaidBalance: 120,
+      deliveryCode: 'MB-4821',
       pharmacy: _mediplus,
       items: [OrderItemModel(product: _sergel, quantity: 1, unitPrice: 350.00)],
       customerName: 'Nusrat Jahan',
@@ -209,27 +216,57 @@ class MockOrderRepositoryImpl implements OrderRepository {
   }
 
   @override
+  Future<void> completePrepaidPayment(String orderNumber) async {
+    await Future.delayed(const Duration(milliseconds: 180));
+    final index = _orders.indexWhere(
+      (order) => order.orderNumber == orderNumber,
+    );
+    if (index < 0) return;
+    _orders[index] = _orders[index].copyWith(
+      requiredPrepaid: false,
+      prepaidBalance: 0,
+      paymentStatus: PaymentStatus.paid,
+    );
+  }
+
+  @override
   Future<OrderModel> createOrder({
     required List<OrderItemModel> items,
     required PaymentMethod paymentMethod,
     required String deliveryAddress,
+    required PharmacyModel pharmacy,
+    required double deliveryFee,
   }) async {
     await Future.delayed(const Duration(milliseconds: 300));
     final total = items.fold<double>(0, (sum, i) => sum + i.totalPrice);
+    final mrpTotal = items.fold<double>(
+      0,
+      (sum, item) => sum + (item.product.mrp * item.quantity),
+    );
+    final requiresPrepaid = items.any((item) => item.product.isColdChain);
     final orderNum = '#${123460 + _orders.length + 1}';
     final newOrder = OrderModel(
       orderNumber: orderNum,
       date: '08 august 2026',
       time: '09:45:00',
       status: OrderStatus.confirmed,
-      paymentStatus: paymentMethod == PaymentMethod.prepaid
+      paymentStatus: requiresPrepaid
+          ? PaymentStatus.partial
+          : paymentMethod == PaymentMethod.prepaid ||
+                paymentMethod == PaymentMethod.online
           ? PaymentStatus.paid
           : PaymentStatus.pending,
       paymentMethod: paymentMethod,
-      grandTotal: total,
-      pharmacy: _mediplus,
+      grandTotal: total + deliveryFee,
+      pharmacy: pharmacy,
       items: items,
       deliveryAddress: deliveryAddress,
+      mrpTotal: mrpTotal,
+      offerTotal: (mrpTotal - total).clamp(0, double.infinity),
+      deliveryFee: deliveryFee,
+      requiredPrepaid: requiresPrepaid,
+      prepaidBalance: requiresPrepaid ? total * .25 : 0,
+      deliveryCode: 'MB-${1000 + _orders.length}',
     );
     _orders.insert(0, newOrder);
     return newOrder;

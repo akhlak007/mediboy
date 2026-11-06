@@ -1,8 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 import '../../../app/router/route_names.dart';
@@ -12,13 +13,16 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/app_bar/mediboy_header.dart';
+import '../../../core/widgets/app_modal_sheet.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../address/presentation/delivery_addresses_sheet.dart';
 import '../../address/presentation/providers/address_provider.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
 import '../../pharmacy/domain/models/pharmacy_model.dart';
+import '../../product/data/catalog_api_service.dart';
 import '../../product/domain/models/product_model.dart';
+import '../../product/domain/models/product_section_model.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/loading_skeleton.dart';
 
@@ -30,11 +34,11 @@ class HomePage extends ConsumerWidget {
     final auth = ref.watch(authStateProvider);
     final address = ref.watch(activeAddressProvider).valueOrNull;
     final cart = ref.watch(cartProvider);
-    final pharmacies = ref.watch(pharmaciesProvider);
-    final products = ref.watch(popularProductsProvider);
+    final pharmacies = ref.watch(homePharmaciesProvider);
+    final productSections = ref.watch(homeProductSectionsProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: MediboyHeader(
         activeLocationText: address == null
             ? 'Chasara, Fatullah'
@@ -50,51 +54,37 @@ class HomePage extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          ref.invalidate(pharmaciesProvider);
-          ref.invalidate(popularProductsProvider);
+          ref.invalidate(homePharmaciesProvider);
+          ref.invalidate(homeProductSectionsProvider);
+          ref.invalidate(homeBannersProvider);
         },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
           children: [
-            const _QuickActions(),
-            const SizedBox(height: 10),
-            const _HowToBanner(),
-            const SizedBox(height: 14),
-            Text(
-              'Nearest Pharmacies',
-              style: AppTypography.h4.copyWith(
-                color: AppColors.primary,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
             pharmacies.when(
               data: (items) => items.isEmpty
                   ? const _PharmacyUnavailable(
                       message: 'No nearby pharmacies found.',
                     )
-                  : _PharmacyCards(pharmacies: items),
+                  : PharmacyAvailabilitySection(
+                      pharmacies: items,
+                      cartItemCount: cart.totalItemCount,
+                    ),
               loading: () => const PharmacyCardsSkeleton(),
               error: (_, __) => _PharmacyUnavailable(
                 message: 'Unable to load nearby pharmacies.',
-                onRetry: () => ref.invalidate(pharmaciesProvider),
+                onRetry: () => ref.invalidate(homePharmaciesProvider),
               ),
             ),
-            const SizedBox(height: 14),
-            const _BenefitsStrip(),
-            const SizedBox(height: 14),
-            Text(
-              'Popular Product',
-              style: AppTypography.h4.copyWith(
-                color: AppColors.primary,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            products.when(
-              data: (items) => _PopularProducts(products: items),
+            const SizedBox(height: AppSpacing.spaceLg),
+            const _QuickActions(),
+            const SizedBox(height: AppSpacing.spaceLg),
+            const PromotionCarousel(),
+            const SizedBox(height: AppSpacing.spaceLg),
+            const _HowToBanner(),
+            const SizedBox(height: AppSpacing.spaceXl),
+            productSections.when(
+              data: (sections) => _HomeProductSections(sections: sections),
               loading: () => const PopularProductsSkeleton(),
               error: (_, __) => const SizedBox.shrink(),
             ),
@@ -130,48 +120,242 @@ class HomePage extends ConsumerWidget {
 
 class _QuickActions extends StatelessWidget {
   const _QuickActions();
+
   @override
   Widget build(BuildContext context) {
     final actions = [
       (
-        'assets/icons/prescription.svg',
-        'Upload\nPrescription',
-        const Color(0xFF20A4FF),
+        'assets/icons/messenger.svg',
+        'Query Support',
+        'Chat order',
+        RouteNames.support,
       ),
-      ('assets/icons/whatsapp.svg', 'Order\nSupport', const Color(0xFF16B768)),
-      ('assets/icons/messenger.svg', 'Query\nSupport', const Color(0xFF854DFF)),
+      (
+        'assets/icons/whatsapp.svg',
+        'Order Support',
+        'Instant order',
+        RouteNames.support,
+      ),
+      (
+        'assets/icons/prescription.svg',
+        'Prescription',
+        'Upload Rx',
+        RouteNames.prescriptions,
+      ),
     ];
-    return Row(
-      children: actions
-          .map(
-            (a) => Expanded(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: a.$3.withValues(alpha: .09),
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Column(
-                  children: [
-                    SvgPicture.asset(a.$1, width: 25, height: 25),
-                    const SizedBox(height: 4),
-                    Text(
-                      a.$2,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 9,
-                        height: 1.05,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.spaceLg),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.borderLg,
+        boxShadow: AppElevation.elevationLow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Quick Order', style: AppTypography.h3),
+          const SizedBox(height: AppSpacing.spaceLg),
+          Row(
+            children: actions
+                .map(
+                  (action) => Expanded(
+                    child: InkWell(
+                      onTap: () => context.pushNamed(action.$4),
+                      borderRadius: AppRadius.borderMd,
+                      child: Column(
+                        children: [
+                          SvgPicture.asset(action.$1, width: 30, height: 30),
+                          const SizedBox(height: AppSpacing.spaceSm),
+                          Text(
+                            action.$2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.spaceXs),
+                          Text(
+                            action.$3,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.caption,
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class PromotionCarousel extends ConsumerStatefulWidget {
+  const PromotionCarousel({super.key});
+
+  @override
+  ConsumerState<PromotionCarousel> createState() => _PromotionCarouselState();
+}
+
+class _PromotionCarouselState extends ConsumerState<PromotionCarousel> {
+  static const _aspectRatio = 2214 / 710;
+  static const _autoPlayInterval = Duration(seconds: 4);
+  static const _animationDuration = Duration(milliseconds: 250);
+
+  final PageController _controller = PageController();
+  Timer? _timer;
+  int _currentPage = 0;
+  int _bannerCount = 0;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scheduleAutoPlay(int count) {
+    _timer?.cancel();
+    _bannerCount = count;
+    if (count < 2) return;
+    _timer = Timer(_autoPlayInterval, () async {
+      if (!mounted || !_controller.hasClients) return;
+      final next = (_currentPage + 1) % count;
+      await _controller.animateToPage(
+        next,
+        duration: _animationDuration,
+        curve: Curves.easeOutCubic,
+      );
+      if (mounted) _scheduleAutoPlay(count);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bannersAsync = ref.watch(homeBannersProvider);
+    return bannersAsync.when(
+      loading: () => const AspectRatio(
+        aspectRatio: _aspectRatio,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceSecondary,
+            borderRadius: AppRadius.borderMd,
+          ),
+        ),
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (banners) {
+        if (banners.isEmpty) return const SizedBox.shrink();
+        if (_bannerCount != banners.length) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _scheduleAutoPlay(banners.length);
+          });
+        }
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : MediaQuery.sizeOf(context).width;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: width,
+                  height: width / _aspectRatio,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification is ScrollStartNotification &&
+                          notification.dragDetails != null) {
+                        _timer?.cancel();
+                      } else if (notification is ScrollEndNotification) {
+                        _scheduleAutoPlay(banners.length);
+                      }
+                      return false;
+                    },
+                    child: PageView.builder(
+                      key: const Key('promotion-page-view'),
+                      controller: _controller,
+                      itemCount: banners.length,
+                      onPageChanged: (page) {
+                        if (mounted) setState(() => _currentPage = page);
+                      },
+                      itemBuilder: (context, index) => ClipRRect(
+                        borderRadius: AppRadius.borderMd,
+                        child: _ApiBannerImage(banner: banners[index]),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          )
-          .toList(),
+                const SizedBox(height: AppSpacing.spaceXs),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    banners.length,
+                    (index) => AnimatedContainer(
+                      key: Key(
+                        'promotion-dot-$index-${index == _currentPage ? 'active' : 'inactive'}',
+                      ),
+                      duration: _animationDuration,
+                      width: index == _currentPage ? 16 : 6,
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: index == _currentPage
+                            ? AppColors.primary
+                            : AppColors.borderStrong,
+                        borderRadius: AppRadius.borderFull,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _ApiBannerImage extends StatelessWidget {
+  final BannerData banner;
+
+  const _ApiBannerImage({required this.banner});
+
+  @override
+  Widget build(BuildContext context) {
+    final url = banner.imageUrl.trim();
+    if (url.startsWith('assets/')) {
+      return Image.asset(
+        url,
+        key: const Key('promotion-api-banner-image'),
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
+    }
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      return const SizedBox.shrink();
+    }
+    return Image.network(
+      url,
+      key: const Key('promotion-api-banner-image'),
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : const ColoredBox(color: AppColors.surfaceSecondary),
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
     );
   }
 }
@@ -184,92 +368,53 @@ class _HowToBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => showDialog<void>(
+      onTap: () => AppModalSheet.show<void>(
         context: context,
-        builder: (_) => const _HowToOrderDialog(),
+        title: 'How to use Mediboy',
+        child: const _HowToOrderDialog(),
       ),
       child: Container(
-        height: 87,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFFDFE5EE),
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: const Color(0xFFC2C1C1), width: 2),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1F000000),
-              blurRadius: 4,
-              offset: Offset(0, 2),
-            ),
-          ],
+        padding: const EdgeInsets.all(AppSpacing.spaceLg),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: AppRadius.borderLg,
+          boxShadow: AppElevation.elevationLow,
         ),
-        child: Stack(
+        child: Row(
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Text(
-                        'How to Order in Mediboy ?',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF000B58),
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Learn to order medicines on Mediboy quickly—watch this short video.',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF1E293B),
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF000B58),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 4),
-              ],
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(
+                color: AppColors.videoAccent,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.play_arrow_rounded,
+                color: AppColors.surface,
+                size: 40,
+              ),
             ),
-            Positioned(
-              bottom: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Text(
-                  '0:45',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+            const SizedBox(width: AppSpacing.spaceLg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('How to use Mediboy', style: AppTypography.h3),
+                  const SizedBox(height: AppSpacing.spaceXs),
+                  Text(
+                    'Watch the short guide and order medicines with confidence.',
+                    style: AppTypography.bodyMedium,
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.spaceSm),
+                  Text(
+                    'Watch on YouTube',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.videoAccent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -305,37 +450,87 @@ class _HowToOrderDialogState extends State<_HowToOrderDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    backgroundColor: AppColors.surface,
-    insetPadding: const EdgeInsets.all(16),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: YoutubePlayer(
-        controller: _controller,
-        showVideoProgressIndicator: true,
-      ),
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: AppRadius.borderLg,
+    child: YoutubePlayer(
+      controller: _controller,
+      showVideoProgressIndicator: true,
     ),
   );
 }
 
-class _PharmacyCards extends StatelessWidget {
+@visibleForTesting
+class PharmacyAvailabilitySection extends StatelessWidget {
   final List<PharmacyModel> pharmacies;
+  final int cartItemCount;
 
-  const _PharmacyCards({required this.pharmacies});
+  const PharmacyAvailabilitySection({
+    super.key,
+    required this.pharmacies,
+    required this.cartItemCount,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 200,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: pharmacies.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (_, index) => SizedBox(
-          width: 170,
-          child: _PharmacyCardTile(pharmacy: pharmacies[index]),
-        ),
+    final visiblePharmacies = pharmacies.take(10).toList(growable: false);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.spaceLg),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.borderLg,
+        boxShadow: AppElevation.elevationLow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Pharmacy Availability',
+                            style: AppTypography.h3,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.spaceSm),
+                        const Icon(
+                          Icons.add_shopping_cart_outlined,
+                          color: AppColors.primary,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.spaceXs),
+                    Text(
+                      'Nearby Shops for the items in your cart',
+                      style: AppTypography.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.spaceLg),
+          Column(
+            key: const Key('pharmacy-vertical-list'),
+            children: [
+              for (
+                var index = 0;
+                index < visiblePharmacies.length;
+                index++
+              ) ...[
+                _PharmacyListTile(pharmacy: visiblePharmacies[index]),
+                if (index != visiblePharmacies.length - 1)
+                  const Divider(height: AppSpacing.spaceLg),
+              ],
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -378,259 +573,159 @@ class _PharmacyUnavailable extends StatelessWidget {
   }
 }
 
-class _PharmacyCardTile extends StatelessWidget {
+class _PharmacyListTile extends StatelessWidget {
   final PharmacyModel pharmacy;
 
-  const _PharmacyCardTile({required this.pharmacy});
+  const _PharmacyListTile({required this.pharmacy});
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x08000000),
-              blurRadius: 6,
-              offset: Offset(0, 2),
-            ),
-          ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppImage(
+          imageUrl: pharmacy.imageUrl ?? 'assets/images/nearby_pharmacy.png',
+          width: 60,
+          height: 60,
+          fit: BoxFit.cover,
+          fallbackAsset: 'assets/images/nearby_pharmacy.png',
+          fallbackIcon: Icons.local_pharmacy_rounded,
+          borderRadius: AppRadius.borderFull,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                AppImage(
-                  imageUrl:
-                      pharmacy.imageUrl ?? 'assets/images/nearby_pharmacy.png',
-                  height: 100,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(9),
-                  ),
+        const SizedBox(width: AppSpacing.spaceMd),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                pharmacy.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF001B50),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          color: Color(0xFFFFA21A),
-                          size: 11,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          pharmacy.rating.toStringAsFixed(1),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(5, 5, 5, 5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pharmacy.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF001B50),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on_outlined,
-                        size: 10,
-                        color: Color(0xFF6C63E8),
-                      ),
-                      const SizedBox(width: 2),
-                      Expanded(
-                        child: Text(
-                          pharmacy.address,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.access_time_rounded,
-                        size: 10,
-                        color: Color(0xFF6C63E8),
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        pharmacy.hours,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const _ViewInMapRow(),
-                ],
               ),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.spaceXs),
+              _PharmacyMeta(
+                icon: Icons.location_on_outlined,
+                text: pharmacy.address,
+              ),
+              const SizedBox(height: AppSpacing.spaceXs),
+              _PharmacyMeta(
+                icon: Icons.access_time_rounded,
+                text: pharmacy.hours,
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
 
-class _ViewInMapRow extends StatelessWidget {
-  const _ViewInMapRow();
+class _PharmacyMeta extends StatelessWidget {
+  final IconData icon;
+  final String text;
 
-  static const _dummyMapQuery = '23.8103,90.4125';
-
-  Future<void> _openMap(BuildContext context) async {
-    final mapUri = Uri.https('www.google.com', '/maps/search/', {
-      'api': '1',
-      'query': _dummyMapQuery,
-    });
-    final opened = await launchUrl(
-      mapUri,
-      mode: LaunchMode.externalApplication,
-    );
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open Google Maps.')),
-      );
-    }
-  }
+  const _PharmacyMeta({required this.icon, required this.text});
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () => _openMap(context),
-    borderRadius: AppRadius.borderSm,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceXs),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.map_outlined, size: 16, color: AppColors.primary),
-          const SizedBox(width: AppSpacing.spaceXs),
-          Text(
-            'View in Map',
-            style: AppTypography.caption.copyWith(
-              color: AppColors.primary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 18, color: AppColors.textMuted),
+      const SizedBox(width: AppSpacing.spaceXs),
+      Expanded(
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.bodySmall,
+        ),
       ),
-    ),
+    ],
   );
 }
 
-class _BenefitsStrip extends StatelessWidget {
-  const _BenefitsStrip();
+class _HomeProductSections extends StatelessWidget {
+  final List<ProductSectionModel> sections;
+
+  const _HomeProductSections({required this.sections});
+
   @override
   Widget build(BuildContext context) {
-    final items = [
-      (Icons.inventory_2_outlined, 'Biggest Supply of\nMedicine'),
-      (Icons.storefront_outlined, '100% Licensed\nPharmacy'),
-      (Icons.delivery_dining_outlined, '45-Minute\nDelivery'),
-    ];
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF001B50),
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 5,
-            offset: Offset(0, 2),
-          ),
+    final visibleSections = sections
+        .where((section) => section.products.isNotEmpty)
+        .toList(growable: false);
+    return Column(
+      children: [
+        for (var index = 0; index < visibleSections.length; index++) ...[
+          _ProductSection(section: visibleSections[index]),
+          if (index != visibleSections.length - 1)
+            const SizedBox(height: AppSpacing.spaceXl),
         ],
-      ),
-      child: Row(
-        children: items
-            .map(
-              (item) => Expanded(
-                child: Column(
-                  children: [
-                    Icon(item.$1, color: Colors.white, size: 24),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.$2,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        height: 1.1,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-            .toList(),
-      ),
+      ],
     );
   }
 }
 
-class _PopularProducts extends StatelessWidget {
-  final List<ProductModel> products;
+class _ProductSection extends StatelessWidget {
+  final ProductSectionModel section;
 
-  const _PopularProducts({required this.products});
+  const _ProductSection({required this.section});
+
+  String get _keyName =>
+      section.title.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-');
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 210,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: products.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (_, index) => SizedBox(
-          width: 160,
-          child: _PopularProductTile(product: products[index]),
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final height = 270 + ((textScale - 1) * 90).clamp(0, 140);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(section.title, style: AppTypography.h3)),
+            TextButton(
+              onPressed: () => context.pushNamed(RouteNames.search),
+              child: const Text('See all'),
+            ),
+          ],
         ),
-      ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        SizedBox(
+          height: height.toDouble(),
+          child: ListView.separated(
+            key: Key('product-row-$_keyName'),
+            scrollDirection: Axis.horizontal,
+            itemCount: section.products.length,
+            separatorBuilder: (_, __) =>
+                const SizedBox(width: AppSpacing.spaceMd),
+            itemBuilder: (_, index) => SizedBox(
+              width: 168,
+              child: _PopularProductTile(product: section.products[index]),
+            ),
+          ),
+        ),
+      ],
     );
   }
+}
+
+@visibleForTesting
+class ProductRows extends StatelessWidget {
+  final List<ProductModel> products;
+
+  const ProductRows({super.key, required this.products});
+
+  @override
+  Widget build(BuildContext context) => _ProductSection(
+    section: ProductSectionModel(
+      id: 'popular-products',
+      title: 'Popular Products',
+      products: products,
+    ),
+  );
 }
 
 class _PopularProductTile extends ConsumerWidget {
@@ -647,91 +742,63 @@ class _PopularProductTile extends ConsumerWidget {
           pathParameters: {'id': product.id},
         ),
         child: Container(
-          height: 210,
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(AppSpacing.spaceMd),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.border),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x06000000),
-                blurRadius: 4,
-                offset: Offset(0, 2),
-              ),
-            ],
+            borderRadius: AppRadius.borderLg,
+            boxShadow: AppElevation.elevationLow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (product.isOtc)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'OTC Medicine',
-                    style: TextStyle(
-                      fontSize: 7,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.statusConfirmedForeground,
-                    ),
-                  ),
-                )
-              else
-                const SizedBox(height: 12),
-              const SizedBox(height: 4),
               Expanded(
                 child: Center(
                   child: AppImage(
                     imageUrl: product.imageUrl,
-                    height: 65,
+                    height: 120,
                     width: double.infinity,
                     fit: BoxFit.contain,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: AppRadius.borderMd,
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.spaceMd),
               Text(
-                '${product.name} ${product.strength}',
-                maxLines: 1,
+                product.brandAndStrength,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                style: AppTypography.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 1),
+              const SizedBox(height: AppSpacing.spaceXs),
               Text(
                 product.form,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: AppColors.textSecondary,
-                ),
+                style: AppTypography.bodySmall,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.spaceSm),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    CurrencyFormatter.format(product.price),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                  Expanded(
+                    child: Text(
+                      CurrencyFormatter.format(product.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.priceMain.copyWith(
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.spaceXs),
                   InkWell(
                     onTap: () {
+                      final auth = ref.read(authStateProvider);
+                      if (auth.status != AuthStatus.authenticated) {
+                        context.goNamed(RouteNames.login);
+                        return;
+                      }
                       ref.read(cartProvider.notifier).addToCart(product);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -740,16 +807,16 @@ class _PopularProductTile extends ConsumerWidget {
                         ),
                       );
                     },
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: AppRadius.borderFull,
                     child: Container(
-                      padding: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(AppSpacing.spaceSm),
                       decoration: const BoxDecoration(
                         color: AppColors.primary,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.shopping_cart_outlined,
-                        size: 11,
+                        Icons.add_rounded,
+                        size: 24,
                         color: AppColors.surface,
                       ),
                     ),

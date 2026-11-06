@@ -5,7 +5,9 @@ import '../../../core/widgets/app_modal_sheet.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/buttons/app_button.dart';
+import '../../auth/presentation/providers/auth_provider.dart';
 import '../domain/models/address_model.dart';
+import 'address_cascade_error_notice.dart';
 import 'providers/address_provider.dart';
 
 class AddAddressSheet extends ConsumerStatefulWidget {
@@ -40,8 +42,13 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
   void initState() {
     super.initState();
     final init = widget.initialAddress;
-    _nameController = TextEditingController(text: init?.fullName ?? '');
-    _phoneController = TextEditingController(text: init?.contactNumber ?? '');
+    final profile = ref.read(authStateProvider).user;
+    _nameController = TextEditingController(
+      text: init?.fullName ?? profile?.fullName ?? '',
+    );
+    _phoneController = TextEditingController(
+      text: init?.contactNumber ?? profile?.phone ?? '',
+    );
     _pickupController = TextEditingController(text: init?.pickupPoint ?? '');
     _extraInfoController = TextEditingController(text: init?.extraInfo ?? '');
   }
@@ -65,13 +72,13 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppTextField(
-          label: 'First Name & Last Name',
+          label: 'Full Name *',
           hintText: 'Full Name',
           controller: _nameController,
         ),
         const SizedBox(height: AppSpacing.spaceMd),
         AppTextField(
-          label: 'Contact Number',
+          label: 'Contact Number *',
           hintText: '01616815056',
           controller: _phoneController,
           keyboardType: TextInputType.phone,
@@ -80,7 +87,7 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
 
         // Division
         AppDropdown(
-          label: 'Division',
+          label: 'Division *',
           hintText: 'Select Division',
           value: cascadeState.selectedDivision,
           items: cascadeState.divisions,
@@ -90,7 +97,7 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
 
         // District (Disabled if Division not selected)
         AppDropdown(
-          label: 'District',
+          label: 'District *',
           hintText: 'Select District',
           disabledHint: 'Select Division first',
           enabled: cascadeState.selectedDivision != null,
@@ -102,7 +109,7 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
 
         // Thana (Disabled if District not selected)
         AppDropdown(
-          label: 'Thana',
+          label: 'Thana *',
           hintText: 'Select Thana',
           disabledHint: 'Select District first',
           enabled: cascadeState.selectedDistrict != null,
@@ -114,7 +121,7 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
 
         // Area (Disabled if Thana not selected)
         AppDropdown(
-          label: 'Area',
+          label: 'Area *',
           hintText: 'Select Area',
           disabledHint: 'Select Thana first',
           enabled: cascadeState.selectedThana != null,
@@ -122,10 +129,17 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
           items: cascadeState.areas,
           onChanged: (val) => cascadeNotifier.selectArea(val),
         ),
+        if (cascadeState.failure != null) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          AddressCascadeErrorNotice(
+            failure: cascadeState.failure!,
+            onRetry: cascadeNotifier.retry,
+          ),
+        ],
         const SizedBox(height: AppSpacing.spaceMd),
 
         AppTextField(
-          label: 'Pickup Point / Describe Place',
+          label: 'Pickup Point / Describe Place *',
           hintText: 'e.g. House 12, Link Road',
           controller: _pickupController,
         ),
@@ -157,7 +171,8 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
                 cascadeState.selectedDivision == null ||
                 cascadeState.selectedDistrict == null ||
                 cascadeState.selectedThana == null ||
-                cascadeState.selectedArea == null) {
+                cascadeState.selectedArea == null ||
+                cascadeState.selectedZoneId == null) {
               setState(() {
                 _validationMessage =
                     'Please complete your name, phone number and full delivery address.';
@@ -201,6 +216,11 @@ class _AddAddressSheetState extends ConsumerState<AddAddressSheet> {
               pickupPoint: _pickupController.text.trim(),
               extraInfo: _extraInfoController.text.trim(),
               isActive: widget.initialAddress?.isActive ?? true,
+              divisionId: cascadeState.selectedDivision,
+              districtId: cascadeState.selectedDistrict,
+              thanaId: cascadeState.selectedThana,
+              areaId: cascadeState.selectedArea,
+              zoneId: cascadeState.selectedZoneId,
             );
 
             await ref

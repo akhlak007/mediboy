@@ -2,17 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
-import '../../../core/widgets/app_bar/mediboy_header.dart';
-import '../../address/presentation/providers/address_provider.dart';
-import '../../address/presentation/delivery_addresses_sheet.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import '../../../app/router/route_names.dart';
 import '../../../features/product/domain/models/product_model.dart';
-import '../../../core/utils/text_utils.dart';
 import '../../../core/widgets/app_image.dart';
+import '../../../core/widgets/app_modal_sheet.dart';
+import '../../../core/widgets/auth_required_state.dart';
+import '../../pharmacy/domain/models/pharmacy_model.dart';
+
+final cartPharmaciesProvider = FutureProvider((ref) {
+  ref.watch(homeDataRevisionProvider);
+  final cartItems = ref.watch(cartProvider.select((state) => state.items));
+  if (cartItems.isEmpty) return Future.value(const <PharmacyModel>[]);
+  return ref.watch(homeApiPharmacyRepositoryProvider).getNearestPharmacies();
+});
 
 class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
@@ -23,6 +31,9 @@ class CartPage extends ConsumerStatefulWidget {
 
 class _CartPageState extends ConsumerState<CartPage> {
   String _selectedDeliveryType = 'Home Delivery'; // 'Home Delivery' or 'Pickup'
+  String? _selectedPharmacyId;
+  PharmacyModel? _selectedPharmacy;
+  String _selectedPriority = 'standard';
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -33,222 +44,151 @@ class _CartPageState extends ConsumerState<CartPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<CartState>(cartProvider, (previous, next) {
+      if (previous == null || identical(previous.items, next.items)) return;
+      if (_selectedPharmacyId == null && _selectedPharmacy == null) return;
+      setState(() {
+        _selectedPharmacyId = null;
+        _selectedPharmacy = null;
+        _selectedPriority = 'standard';
+      });
+    });
     final cartState = ref.watch(cartProvider);
-    final activeAddressAsync = ref.watch(activeAddressProvider);
     final authState = ref.watch(authStateProvider);
-    final isDesktop = MediaQuery.of(context).size.width > 768;
-
-    final cartItemsList = cartState.items.isNotEmpty
-        ? List.from(cartState.items)
-        : [
-            _DummyCartItem(
-              id: 'prod_1e',
-              name: 'GoodGut - 4 billion',
-              mrp: '৳25.00',
-              qtyText: 'Qty: 30 Capsule',
-              totalPrice: 750,
-              imageUrl:
-                  'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=500&auto=format&fit=crop&q=80',
-            ),
-            _DummyCartItem(
-              id: 'prod_1c',
-              name: 'Sertal - 100 mg',
-              mrp: '৳10.00',
-              qtyText: 'Qty: 40 Tablet',
-              totalPrice: 400,
-              imageUrl:
-                  'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=500&auto=format&fit=crop&q=80',
-            ),
-            _DummyCartItem(
-              id: 'prod_1b',
-              name: 'Sergel - 40 mg',
-              mrp: '৳11.00',
-              qtyText: 'Qty: 80 Capsule',
-              totalPrice: 880,
-              imageUrl:
-                  'https://images.unsplash.com/photo-1577401239170-897942555fb3?w=500&auto=format&fit=crop&q=80',
-            ),
-          ];
-
-    final calculatedTotal = cartState.subtotal > 0
-        ? cartState.subtotal
-        : 2170.0;
-    final totalItemCount = cartState.totalItemCount > 0
-        ? cartState.totalItemCount
-        : cartItemsList.length;
-
-    final addressText = activeAddressAsync.value?.fullAddressText ??
-        'Chasara, Fatullah, Narayanganj';
-    final contactNumber = activeAddressAsync.value?.contactNumber ??
-        (authState.user?.phone.isNotEmpty == true ? authState.user!.phone : null);
-
+    final cartItemsList = List.from(cartState.items);
+    final totalItemCount = cartState.totalItemCount;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: isDesktop
-          ? MediboyHeader(
-              activeLocationText: addressText,
-              cartItemCount: totalItemCount,
-              cartTotalPrice: calculatedTotal,
-              isAuthenticated: authState.status == AuthStatus.authenticated,
-              onChangeLocationTap: () => DeliveryAddressesSheet.show(context),
-              onSearchTap: () => context.pushNamed(RouteNames.search),
-              onCartTap: () => context.pushNamed(RouteNames.cart),
-              onLoginTap: () => context.pushNamed(RouteNames.login),
-              onNotificationTap: () =>
-                  context.pushNamed(RouteNames.notifications),
-            )
-          : PreferredSize(
-              preferredSize: const Size.fromHeight(126),
-              child: MediboyHeader(
-                activeLocationText: addressText,
-                cartItemCount: totalItemCount,
-                cartTotalPrice: calculatedTotal,
-                isAuthenticated: authState.status == AuthStatus.authenticated,
-                onChangeLocationTap: () => DeliveryAddressesSheet.show(context),
-                onSearchTap: () => context.pushNamed(RouteNames.search),
-                onCartTap: () => context.pushNamed(RouteNames.cart),
-                onLoginTap: () => context.pushNamed(RouteNames.login),
-                onNotificationTap: () =>
-                    context.pushNamed(RouteNames.notifications),
-              ),
-            ),
-      body: SafeArea(
-        child: Center(
-          child: Container(
-            width: double.infinity,
-            height: double.infinity,
-            constraints: const BoxConstraints(maxWidth: 600),
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A000000),
-                  blurRadius: 16,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                // ==========================================
-                // ZONE 1: TOP SECTION — FIXED (does not scroll)
-                // ==========================================
-                _CartTopHeader(
-                  totalItemCount: totalItemCount,
-                  onClose: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.goNamed(RouteNames.home);
-                    }
-                  },
-                ),
-
-                const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-
-                // ==========================================
-                // ZONE 2: MIDDLE SECTION — SCROLLABLE
-                // ==========================================
-                Expanded(
-                  child: cartItemsList.isEmpty
-                      ? _buildEmptyCart(context)
-                      : Scrollbar(
-                          controller: _scrollController,
-                          thumbVisibility: cartItemsList.length > 3,
-                          radius: const Radius.circular(8),
-                          thickness: 4,
-                          child: ListView.separated(
-                            controller: _scrollController,
-                            physics: const AlwaysScrollableScrollPhysics(
-                              parent: BouncingScrollPhysics(),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            itemCount: cartItemsList.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final item = cartItemsList[index];
-
-                              if (item is _DummyCartItem) {
-                                return _buildItemCard(
-                                  id: item.id,
-                                  name: item.name,
-                                  mrp: item.mrp,
-                                  qtyText: item.qtyText,
-                                  totalPrice: item.totalPrice,
-                                  imageUrl: item.imageUrl,
-                                  onAddMore: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Increased quantity for ${item.name}',
-                                        ),
-                                        duration: const Duration(seconds: 1),
-                                      ),
-                                    );
-                                  },
-                                  onRemove: () {
-                                    setState(() {
-                                      cartItemsList.removeAt(index);
-                                    });
-                                  },
-                                );
-                              }
-
-                              // Real CartItemModel
-                              final cartItem = item as dynamic;
-                              final p = cartItem.product as ProductModel;
-                              final displayName = p.name.toLowerCase().contains(p.strength.toLowerCase())
-                                  ? p.name
-                                  : '${p.name} - ${p.strength}';
-                              return _buildItemCard(
-                                id: p.id,
-                                name: displayName,
-                                mrp: '৳${p.mrp.toStringAsFixed(2)}',
-                                qtyText: 'Qty: ${cartItem.quantity} ${p.form}',
-                                totalPrice: cartItem.totalPrice.toInt(),
-                                imageUrl: p.imageUrl,
-                                onAddMore: () {
-                                  ref
-                                      .read(cartProvider.notifier)
-                                      .updateQuantity(p.id, cartItem.quantity + 1);
-                                },
-                                onRemove: () {
-                                  ref
-                                      .read(cartProvider.notifier)
-                                      .removeFromCart(p.id);
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                ),
-
-                const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-
-                // ==========================================
-                // ZONE 3: BOTTOM SECTION — FIXED (does not scroll)
-                // ==========================================
-                _CartBottomFooter(
-                  calculatedTotal: calculatedTotal,
-                  selectedDeliveryType: _selectedDeliveryType,
-                  onDeliveryTypeChanged: (type) {
-                    setState(() => _selectedDeliveryType = type);
-                  },
-                  onCheckout: () {
-                    context.pushNamed(RouteNames.checkout);
-                  },
-                ),
-              ],
-            ),
-          ),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.goNamed(RouteNames.home);
+            }
+          },
         ),
+        title: const Text('Cart'),
+      ),
+      body: SafeArea(
+        child: authState.status != AuthStatus.authenticated
+            ? AuthRequiredState(
+                title: 'Sign in to view your cart',
+                description:
+                    'To view your cart and continue checkout, please log in or create an account.',
+                onSignIn: () => context.goNamed(RouteNames.login),
+              )
+            : ColoredBox(
+                key: const Key('cart-full-page-body'),
+                color: AppColors.surface,
+                child: Column(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    // ==========================================
+                    // ZONE 1: TOP SECTION — FIXED (does not scroll)
+                    // ==========================================
+                    _CartTopHeader(
+                      totalItemCount: totalItemCount,
+                      onClose: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.goNamed(RouteNames.home);
+                        }
+                      },
+                    ),
+
+                    const _MedicineDeliveryNotice(),
+
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColors.surfaceSecondary,
+                    ),
+
+                    // ==========================================
+                    // ZONE 2: MIDDLE SECTION — SCROLLABLE
+                    // ==========================================
+                    Expanded(
+                      child: cartItemsList.isEmpty
+                          ? _buildEmptyCart(context)
+                          : Scrollbar(
+                              controller: _scrollController,
+                              thumbVisibility: cartItemsList.length > 3,
+                              radius: const Radius.circular(8),
+                              thickness: 4,
+                              child: ListView.separated(
+                                controller: _scrollController,
+                                physics: const AlwaysScrollableScrollPhysics(
+                                  parent: BouncingScrollPhysics(),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                itemCount: cartItemsList.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  final item = cartItemsList[index];
+
+                                  final cartItem = item as dynamic;
+                                  final p = cartItem.product as ProductModel;
+                                  final displayName =
+                                      p.name.toLowerCase().contains(
+                                        p.strength.toLowerCase(),
+                                      )
+                                      ? p.name
+                                      : '${p.name} - ${p.strength}';
+                                  return _buildItemCard(
+                                    id: p.id,
+                                    name: displayName,
+                                    mrp: '৳${p.mrp.toStringAsFixed(2)}',
+                                    qtyText:
+                                        'Qty: ${cartItem.quantity} ${p.form}',
+                                    totalPrice: cartItem.totalPrice.toInt(),
+                                    imageUrl: p.imageUrl,
+                                    onAddMore: () {
+                                      ref
+                                          .read(cartProvider.notifier)
+                                          .incrementQuantity(p.id);
+                                    },
+                                    onRemove: () {
+                                      ref
+                                          .read(cartProvider.notifier)
+                                          .removeFromCart(p.id);
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                    ),
+
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColors.surfaceSecondary,
+                    ),
+
+                    // ==========================================
+                    // ZONE 3: BOTTOM SECTION — FIXED (does not scroll)
+                    // ==========================================
+                    _CartBottomFooter(
+                      mrpTotal: cartState.mrpTotal,
+                      selectedDeliveryType: _selectedDeliveryType,
+                      hasSelectedPharmacy: _selectedPharmacyId != null,
+                      onDeliveryTypeChanged: (type) {
+                        setState(() => _selectedDeliveryType = type);
+                      },
+                      onFindPharmacy: _showPharmacyPicker,
+                      onCheckout: _continueToCheckout,
+                    ),
+                  ],
+                ),
+              ),
       ),
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: 1,
@@ -264,57 +204,97 @@ class _CartPageState extends ConsumerState<CartPage> {
     );
   }
 
+  Future<void> _showPharmacyPicker() async {
+    final selection = await AppModalSheet.show<_PharmacySelection>(
+      context: context,
+      title: 'Suggest Pharmacy',
+      subtitle: 'Pharmacies that can fulfill the items in your cart.',
+      child: _PharmacyPickerSheet(
+        initialPharmacyId: _selectedPharmacyId,
+        initialPriority: _selectedPriority,
+        selfPickup: _selectedDeliveryType == 'Pickup',
+        pharmacyTotal: ref.read(cartProvider).subtotal,
+      ),
+    );
+    if (selection == null || !mounted) return;
+    setState(() {
+      _selectedPharmacyId = selection.pharmacyId;
+      _selectedPharmacy = selection.pharmacy;
+      _selectedPriority = selection.priority;
+    });
+    _continueToCheckout();
+  }
+
+  void _continueToCheckout() {
+    final pharmacyId = _selectedPharmacyId;
+    final pharmacy = _selectedPharmacy;
+    if (pharmacyId == null || pharmacy == null) return;
+    ref.read(cartCheckoutDraftProvider.notifier).state = CartCheckoutDraft(
+      pharmacyId: pharmacyId,
+      pharmacy: pharmacy,
+      selfPickup: _selectedDeliveryType == 'Pickup',
+      priority: _selectedPriority,
+    );
+    context.pushNamed(RouteNames.checkout);
+  }
+
   Widget _buildEmptyCart(BuildContext context) {
-    return Center(
-      child: Padding(
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.spaceXl),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF1F5F9),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.shopping_bag_outlined,
-                size: 48,
-                color: Color(0xFF94A3B8),
-              ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - AppSpacing.spaceXxl).clamp(
+              0,
+              double.infinity,
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Your Cart is Empty',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A),
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Explore available medicines and add items to your cart.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () => context.goNamed(RouteNames.home),
-              icon: const Icon(Icons.storefront_rounded, size: 18),
-              label: const Text('Browse Medicines'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(
+                  color: AppColors.surfaceSecondary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 48,
+                  color: AppColors.textMuted,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              Text(
+                'Your Cart is Empty',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Explore available medicines and add items to your cart.',
+                textAlign: TextAlign.center,
+                style: AppTypography.bodySmall,
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: () => context.goNamed(RouteNames.home),
+                icon: const Icon(Icons.storefront_rounded, size: 18),
+                label: const Text('Browse Medicines'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -335,10 +315,10 @@ class _CartPageState extends ConsumerState<CartPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x05000000),
+            color: AppColors.shadowSubtle,
             blurRadius: 8,
             offset: Offset(0, 2),
           ),
@@ -370,9 +350,9 @@ class _CartPageState extends ConsumerState<CartPage> {
                   height: 50,
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
+                    color: AppColors.background,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: AppImage(
                     imageUrl: imageUrl,
@@ -396,7 +376,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -404,14 +384,14 @@ class _CartPageState extends ConsumerState<CartPage> {
                         'MRP: $mrp',
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF64748B),
+                          color: AppColors.textSecondary,
                         ),
                       ),
                       Text(
                         qtyText,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF64748B),
+                          color: AppColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -426,8 +406,8 @@ class _CartPageState extends ConsumerState<CartPage> {
                             vertical: 4,
                           ),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          foregroundColor: const Color(0xFF1E293B),
-                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          foregroundColor: AppColors.textPrimary,
+                          side: const BorderSide(color: AppColors.borderStrong),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(6),
                           ),
@@ -454,7 +434,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -462,7 +442,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                           onTap: onRemove,
                           child: const Icon(
                             Icons.delete_outline_rounded,
-                            color: Color(0xFFEF4444),
+                            color: AppColors.statusCancelledForeground,
                             size: 18,
                           ),
                         ),
@@ -478,7 +458,11 @@ class _CartPageState extends ConsumerState<CartPage> {
     );
   }
 
-  void _handleNavigation(BuildContext context, int index, bool isAuthenticated) {
+  void _handleNavigation(
+    BuildContext context,
+    int index,
+    bool isAuthenticated,
+  ) {
     if (index == 4 && !isAuthenticated) {
       context.goNamed(RouteNames.login);
       return;
@@ -510,10 +494,7 @@ class _CartTopHeader extends StatelessWidget {
   final int totalItemCount;
   final VoidCallback onClose;
 
-  const _CartTopHeader({
-    required this.totalItemCount,
-    required this.onClose,
-  });
+  const _CartTopHeader({required this.totalItemCount, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -527,7 +508,7 @@ class _CartTopHeader extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: AppColors.surfaceSecondary,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
@@ -545,7 +526,7 @@ class _CartTopHeader extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF0F172A),
+                    color: AppColors.textPrimary,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -555,25 +536,76 @@ class _CartTopHeader extends StatelessWidget {
                 icon: const Icon(
                   Icons.close_rounded,
                   size: 20,
-                  color: Color(0xFF94A3B8),
+                  color: AppColors.textMuted,
                 ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 32,
-                  minHeight: 32,
-                ),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               ),
             ],
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'Review your items and proceed to checkout',
-            style: TextStyle(
-              fontSize: 12,
-              color: Color(0xFF64748B),
-            ),
+            style: AppTypography.bodySmall,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MedicineDeliveryNotice extends StatelessWidget {
+  const _MedicineDeliveryNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.spaceLg,
+        0,
+        AppSpacing.spaceLg,
+        AppSpacing.spaceMd,
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+        decoration: const BoxDecoration(
+          color: AppColors.primaryLight,
+          borderRadius: AppRadius.borderMd,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.local_shipping_outlined,
+              color: AppColors.primary,
+              size: 20,
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Medicine delivery',
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.spaceXs),
+                  Text(
+                    'Choose a pharmacy that can fulfill your cart to continue.',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textSecondary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -583,15 +615,19 @@ class _CartTopHeader extends StatelessWidget {
 /// 3. Bottom Section — FIXED Widget
 /// =========================================================================
 class _CartBottomFooter extends StatelessWidget {
-  final double calculatedTotal;
+  final double mrpTotal;
   final String selectedDeliveryType;
+  final bool hasSelectedPharmacy;
   final ValueChanged<String> onDeliveryTypeChanged;
+  final VoidCallback onFindPharmacy;
   final VoidCallback onCheckout;
 
   const _CartBottomFooter({
-    required this.calculatedTotal,
+    required this.mrpTotal,
     required this.selectedDeliveryType,
+    required this.hasSelectedPharmacy,
     required this.onDeliveryTypeChanged,
+    required this.onFindPharmacy,
     required this.onCheckout,
   });
 
@@ -602,23 +638,35 @@ class _CartBottomFooter extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Delivery Type Switcher (Home Delivery vs Pickup)
+          _CartSummaryRow(label: 'MRP Total', value: mrpTotal),
+          Text(
+            'Find and select a pharmacy to see its offer.',
+            style: AppTypography.caption,
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          Text(
+            'Delivery Type:',
+            style: AppTypography.bodySmall.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
           Row(
             children: [
               Expanded(
                 child: GestureDetector(
                   onTap: () => onDeliveryTypeChanged('Home Delivery'),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: selectedDeliveryType == 'Home Delivery'
                           ? AppColors.primary
                           : Colors.white,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppColors.primary,
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: AppColors.primary, width: 1.5),
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -662,14 +710,17 @@ class _CartBottomFooter extends StatelessWidget {
                 child: GestureDetector(
                   onTap: () => onDeliveryTypeChanged('Pickup'),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: selectedDeliveryType == 'Pickup'
                           ? AppColors.primary
                           : Colors.white,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: const Color(0xFFCBD5E1),
+                        color: AppColors.borderStrong,
                         width: 1.5,
                       ),
                     ),
@@ -683,7 +734,7 @@ class _CartBottomFooter extends StatelessWidget {
                             size: 16,
                             color: selectedDeliveryType == 'Pickup'
                                 ? Colors.white
-                                : const Color(0xFF64748B),
+                                : AppColors.textSecondary,
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -693,7 +744,7 @@ class _CartBottomFooter extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                               color: selectedDeliveryType == 'Pickup'
                                   ? Colors.white
-                                  : const Color(0xFF64748B),
+                                  : AppColors.textSecondary,
                             ),
                           ),
                           if (selectedDeliveryType == 'Pickup') ...[
@@ -712,49 +763,45 @@ class _CartBottomFooter extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-
-          // Total Row
+          const SizedBox(height: AppSpacing.spaceMd),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Total',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: hasSelectedPharmacy ? onCheckout : null,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 44),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppColors.surfaceSecondary,
+                    elevation: 0,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.borderMd,
+                    ),
+                  ),
+                  child: const Text('Checkout'),
                 ),
               ),
-              Text(
-                '৳${calculatedTotal.toStringAsFixed(0)}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primary,
+              const SizedBox(width: AppSpacing.spaceSm),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: onFindPharmacy,
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                  label: Text(
+                    hasSelectedPharmacy ? 'Change Pharmacy' : 'Find Pharmacy',
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 44),
+                    backgroundColor: AppColors.statusDeliveredForeground,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.borderMd,
+                    ),
+                  ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-
-          // Primary Checkout Button
-          ElevatedButton(
-            onPressed: onCheckout,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 44),
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            child: const Text('Proceed to Checkout'),
           ),
         ],
       ),
@@ -762,20 +809,507 @@ class _CartBottomFooter extends StatelessWidget {
   }
 }
 
-class _DummyCartItem {
-  final String id;
-  final String name;
-  final String mrp;
-  final String qtyText;
-  final int totalPrice;
-  final String? imageUrl;
+class _PharmacySelection {
+  final String pharmacyId;
+  final PharmacyModel pharmacy;
+  final String priority;
 
-  _DummyCartItem({
-    required this.id,
-    required this.name,
-    required this.mrp,
-    required this.qtyText,
-    required this.totalPrice,
-    this.imageUrl,
+  const _PharmacySelection({
+    required this.pharmacyId,
+    required this.pharmacy,
+    required this.priority,
   });
+}
+
+class _PharmacyPickerSheet extends ConsumerStatefulWidget {
+  final String? initialPharmacyId;
+  final String initialPriority;
+  final bool selfPickup;
+  final double pharmacyTotal;
+
+  const _PharmacyPickerSheet({
+    required this.initialPharmacyId,
+    required this.initialPriority,
+    required this.selfPickup,
+    required this.pharmacyTotal,
+  });
+
+  @override
+  ConsumerState<_PharmacyPickerSheet> createState() =>
+      _PharmacyPickerSheetState();
+}
+
+class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
+  late String? _selectedPharmacyId = widget.initialPharmacyId;
+  late String _priority = widget.initialPriority;
+  final PageController _pageController = PageController();
+  int _currentPage = 0;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pharmaciesAsync = ref.watch(cartPharmaciesProvider);
+    PharmacyModel? selectedPharmacy;
+    for (final pharmacy
+        in pharmaciesAsync.valueOrNull ?? const <PharmacyModel>[]) {
+      if (pharmacy.id == _selectedPharmacyId) {
+        selectedPharmacy = pharmacy;
+        break;
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        pharmaciesAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, __) => Column(
+            children: [
+              Text(
+                'Unable to load pharmacies.',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.statusCancelledForeground,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.spaceSm),
+              OutlinedButton.icon(
+                onPressed: () => ref.invalidate(cartPharmaciesProvider),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
+          data: (pharmacies) => pharmacies.isEmpty
+              ? Text(
+                  'No pharmacy is available for this cart.',
+                  style: AppTypography.bodySmall,
+                )
+              : SuggestedPharmacyCarousel(
+                  pharmacies: pharmacies,
+                  controller: _pageController,
+                  currentPage: _currentPage,
+                  pharmacyTotal: widget.pharmacyTotal,
+                  selectedPharmacyId: _selectedPharmacyId,
+                  onPageChanged: (index) =>
+                      setState(() => _currentPage = index),
+                  onSelect: (pharmacy) =>
+                      setState(() => _selectedPharmacyId = pharmacy.id),
+                ),
+        ),
+        const SizedBox(height: AppSpacing.spaceLg),
+        Row(
+          children: [
+            const Icon(
+              Icons.local_shipping_outlined,
+              color: AppColors.primary,
+              size: 20,
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            Text('Delivery Fee', style: AppTypography.h4),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        _DeliveryFeeChoice(
+          title: 'Standard',
+          subtitle: selectedPharmacy == null
+              ? 'Select a pharmacy'
+              : widget.selfPickup
+              ? 'Self pickup'
+              : 'Regular delivery',
+          fee: selectedPharmacy == null
+              ? null
+              : widget.selfPickup
+              ? 0
+              : 30,
+          selected: _priority == 'standard',
+          onTap: () => setState(() => _priority = 'standard'),
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        _DeliveryFeeChoice(
+          title: 'Express',
+          subtitle: selectedPharmacy == null
+              ? 'Select a pharmacy'
+              : widget.selfPickup
+              ? 'Self pickup'
+              : 'Priority delivery',
+          fee: selectedPharmacy == null
+              ? null
+              : widget.selfPickup
+              ? 0
+              : 60,
+          selected: _priority == 'express',
+          onTap: () => setState(() => _priority = 'express'),
+        ),
+        const SizedBox(height: AppSpacing.spaceLg),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Close'),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: selectedPharmacy == null
+                    ? null
+                    : () => Navigator.of(context).pop(
+                        _PharmacySelection(
+                          pharmacyId: selectedPharmacy!.id,
+                          pharmacy: selectedPharmacy,
+                          priority: _priority,
+                        ),
+                      ),
+                child: const Text('Checkout'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SuggestedPharmacyCard extends StatelessWidget {
+  final PharmacyModel pharmacy;
+  final double pharmacyTotal;
+  final bool isSelected;
+  final VoidCallback onSelect;
+
+  const _SuggestedPharmacyCard({
+    required this.pharmacy,
+    required this.pharmacyTotal,
+    required this.isSelected,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSm),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.borderMd,
+        border: Border.all(
+          color: isSelected ? AppColors.primary : AppColors.border,
+          width: isSelected ? 2 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ColoredBox(
+            color: AppColors.surfaceSecondary,
+            child: AppImage(
+              key: const Key('suggested-pharmacy-api-image'),
+              imageUrl: pharmacy.imageUrl,
+              width: double.infinity,
+              height: 96,
+              fit: BoxFit.contain,
+              fallbackAsset: 'assets/images/nearby_pharmacy.png',
+              fallbackIcon: Icons.local_pharmacy_outlined,
+              fallbackBgColor: AppColors.primaryLight,
+              useDefaultFallbackAsset: false,
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.spaceSm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pharmacy.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.spaceXs),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.schedule_outlined,
+                        size: 14,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: AppSpacing.spaceXs),
+                      Expanded(
+                        child: Text(
+                          pharmacy.hours,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: AppColors.statusCancelledForeground,
+                      ),
+                      const SizedBox(width: AppSpacing.spaceXs),
+                      Expanded(
+                        child: Text(
+                          pharmacy.address,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.caption,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(
+                    'Total: ৳${pharmacyTotal.toStringAsFixed(2)}',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.spaceXs),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: onSelect,
+                      child: Text(isSelected ? 'Selected' : 'Select pharmacy'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+@visibleForTesting
+class SuggestedPharmacyCarousel extends StatelessWidget {
+  final List<PharmacyModel> pharmacies;
+  final PageController controller;
+  final int currentPage;
+  final double pharmacyTotal;
+  final String? selectedPharmacyId;
+  final ValueChanged<int> onPageChanged;
+  final ValueChanged<PharmacyModel> onSelect;
+
+  const SuggestedPharmacyCarousel({
+    required this.pharmacies,
+    required this.controller,
+    required this.currentPage,
+    required this.pharmacyTotal,
+    required this.selectedPharmacyId,
+    required this.onPageChanged,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final carouselHeight = 250.0 + ((textScale - 1).clamp(0, 2) * 120);
+    return Column(
+      children: [
+        SizedBox(
+          height: carouselHeight,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PageView.builder(
+                key: const Key('suggested-pharmacy-carousel'),
+                controller: controller,
+                itemCount: pharmacies.length,
+                onPageChanged: onPageChanged,
+                itemBuilder: (context, index) {
+                  final pharmacy = pharmacies[index];
+                  return _SuggestedPharmacyCard(
+                    pharmacy: pharmacy,
+                    pharmacyTotal: pharmacyTotal,
+                    isSelected: selectedPharmacyId == pharmacy.id,
+                    onSelect: () => onSelect(pharmacy),
+                  );
+                },
+              ),
+              if (currentPage > 0)
+                Positioned(
+                  left: 0,
+                  child: _CarouselArrow(
+                    icon: Icons.chevron_left_rounded,
+                    onPressed: () => controller.previousPage(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOutCubic,
+                    ),
+                  ),
+                ),
+              if (currentPage < pharmacies.length - 1)
+                Positioned(
+                  right: 0,
+                  child: _CarouselArrow(
+                    icon: Icons.chevron_right_rounded,
+                    onPressed: () => controller.nextPage(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOutCubic,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(
+            pharmacies.length,
+            (index) => AnimatedContainer(
+              key: Key('suggested-pharmacy-dot-$index'),
+              duration: const Duration(milliseconds: 200),
+              width: index == currentPage ? 16 : 6,
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(
+                color: index == currentPage
+                    ? AppColors.primary
+                    : AppColors.borderStrong,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CarouselArrow extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const _CarouselArrow({required this.icon, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      shape: const CircleBorder(),
+      elevation: 2,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        color: AppColors.primary,
+        iconSize: 20,
+        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+        padding: EdgeInsets.zero,
+      ),
+    );
+  }
+}
+
+class _DeliveryFeeChoice extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final double? fee;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _DeliveryFeeChoice({
+    required this.title,
+    required this.subtitle,
+    required this.fee,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.borderMd,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primaryLight : AppColors.surface,
+          borderRadius: AppRadius.borderMd,
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.border,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: AppColors.primary,
+              size: 20,
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(subtitle, style: AppTypography.caption),
+                ],
+              ),
+            ),
+            Text(
+              fee == null
+                  ? '--'
+                  : fee == 0
+                  ? '--'
+                  : '৳${fee!.toStringAsFixed(2)}',
+              style: AppTypography.bodyMedium.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CartSummaryRow extends StatelessWidget {
+  final String label;
+  final double value;
+
+  const _CartSummaryRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTypography.bodySmall;
+    final formatted = '৳${value.abs().toStringAsFixed(2)}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.spaceXs),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: style),
+          Text(
+            value < 0 ? '- $formatted' : formatted,
+            style: style.copyWith(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

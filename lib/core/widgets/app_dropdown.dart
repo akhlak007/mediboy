@@ -39,7 +39,7 @@ class AppDropdown extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.spaceXs + 2),
         DropdownButtonFormField<String>(
-          value: enabled ? value : null,
+          initialValue: enabled ? value : null,
           dropdownColor: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
           focusColor: Colors.transparent,

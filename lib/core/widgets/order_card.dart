@@ -4,7 +4,6 @@ import '../../features/orders/domain/models/order_model.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../utils/currency_formatter.dart';
 import 'status_pill.dart';
 
 class OrderCard extends StatelessWidget {
@@ -133,7 +132,11 @@ class OrderCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.spaceSm),
-          const Divider(color: AppColors.surfaceSecondary, height: 1, thickness: 1),
+          const Divider(
+            color: AppColors.surfaceSecondary,
+            height: 1,
+            thickness: 1,
+          ),
           const SizedBox(height: AppSpacing.spaceSm),
 
           // Row 3: 4 Columns (Pay-Method, Pay-Status, Prepaid, Grand Total)
@@ -257,12 +260,15 @@ class OrderCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: AppRadius.borderSm,
                         border: Border.all(
-                          color: AppColors.statusConfirmedForeground.withValues(alpha: 0.35),
+                          color: AppColors.statusConfirmedForeground.withValues(
+                            alpha: 0.35,
+                          ),
                           width: 1.2,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.statusConfirmedForeground.withValues(alpha: 0.06),
+                            color: AppColors.statusConfirmedForeground
+                                .withValues(alpha: 0.06),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),
@@ -311,12 +317,14 @@ class OrderCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: AppRadius.borderSm,
                           border: Border.all(
-                            color: AppColors.statusCancelledForeground.withValues(alpha: 0.35),
+                            color: AppColors.statusCancelledForeground
+                                .withValues(alpha: 0.35),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.statusCancelledForeground.withValues(alpha: 0.06),
+                              color: AppColors.statusCancelledForeground
+                                  .withValues(alpha: 0.06),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -350,7 +358,8 @@ class OrderCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              ] else if (order.status == OrderStatus.delivered && onOrderAgain != null) ...[
+              ] else if (order.status == OrderStatus.delivered &&
+                  onOrderAgain != null) ...[
                 const SizedBox(width: AppSpacing.spaceSm),
                 Expanded(
                   child: Material(
@@ -365,12 +374,14 @@ class OrderCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: AppRadius.borderSm,
                           border: Border.all(
-                            color: AppColors.statusDeliveredForeground.withValues(alpha: 0.35),
+                            color: AppColors.statusDeliveredForeground
+                                .withValues(alpha: 0.35),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.statusDeliveredForeground.withValues(alpha: 0.06),
+                              color: AppColors.statusDeliveredForeground
+                                  .withValues(alpha: 0.06),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),

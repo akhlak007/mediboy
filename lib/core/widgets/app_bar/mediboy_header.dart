@@ -59,12 +59,12 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0x1AF43F5E),
+                      color: AppColors.guestIndicatorSoft,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       Icons.cruelty_free_rounded,
-                      color: Color(0xFFF43F5E),
+                      color: AppColors.guestIndicator,
                       size: 26,
                     ),
                   ),
@@ -74,7 +74,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF333082),
+                      color: AppColors.primary,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -91,7 +91,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                     children: [
                       const Icon(
                         Icons.location_on_outlined,
-                        color: Color(0xFF64748B),
+                        color: AppColors.textSecondary,
                         size: 20,
                       ),
                       const SizedBox(width: 6),
@@ -105,13 +105,13 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                                 'Deliver To $userName',
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFF64748B),
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                               const Icon(
                                 Icons.keyboard_arrow_down_rounded,
                                 size: 16,
-                                color: Color(0xFF64748B),
+                                color: AppColors.textSecondary,
                               ),
                             ],
                           ),
@@ -124,7 +124,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF0F172A),
+                                color: AppColors.textPrimary,
                               ),
                             ),
                           ),
@@ -153,13 +153,13 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                   children: [
                     CircleAvatar(
                       radius: 14,
-                      backgroundColor: const Color(0xFFF1F5F9),
+                      backgroundColor: AppColors.surfaceSecondary,
                       child: Text(
                         userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF333082),
+                          color: AppColors.primary,
                         ),
                       ),
                     ),
@@ -169,13 +169,13 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E293B),
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 16,
-                      color: Color(0xFF64748B),
+                      color: AppColors.textSecondary,
                     ),
                   ],
                 ),
@@ -184,7 +184,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                   onPressed: onNotificationTap,
                   icon: const Icon(
                     Icons.notifications_none_rounded,
-                    color: Color(0xFF64748B),
+                    color: AppColors.textSecondary,
                     size: 22,
                   ),
                 ),
@@ -195,8 +195,8 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                   icon: const Icon(Icons.login_rounded, size: 17),
                   label: const Text('Log-In'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF333082),
-                    side: const BorderSide(color: Color(0xFF333082)),
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary),
                     shape: const RoundedRectangleBorder(
                       borderRadius: AppRadius.borderSm,
                     ),
@@ -212,7 +212,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF333082),
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: const [
                       BoxShadow(
@@ -239,7 +239,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                               child: Container(
                                 padding: const EdgeInsets.all(3),
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFFF59E0B),
+                                  color: AppColors.accent,
                                   shape: BoxShape.circle,
                                 ),
                                 constraints: const BoxConstraints(
@@ -315,9 +315,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
               // Flexible truncating location text (max 60% of header row)
               Expanded(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: screenWidth * 0.60,
-                  ),
+                  constraints: BoxConstraints(maxWidth: screenWidth * 0.60),
                   child: GestureDetector(
                     onTap: onChangeLocationTap,
                     child: Tooltip(
@@ -376,7 +374,7 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                   label: const Text('Log-In'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFFE11D48)),
+                    side: const BorderSide(color: AppColors.surface),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 8,

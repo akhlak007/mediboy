@@ -8,7 +8,12 @@ abstract class AuthRepository {
     String lastName,
     String phone,
     String password,
+    String otp,
   );
+  Future<void> sendRegistrationOtp(String phone);
+  Future<void> sendPasswordResetOtp(String phone);
+  Future<void> verifyPasswordResetOtp(String phone, String otp);
+  Future<void> resetPassword(String phone, String password, String otp);
   Future<void> logout();
   Future<UserModel> updateProfile(UserModel updatedUser);
 }

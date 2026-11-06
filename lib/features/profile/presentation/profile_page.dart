@@ -9,7 +9,10 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../../core/widgets/buttons/app_button.dart';
+import '../../../core/widgets/app_modal_sheet.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../../address/presentation/providers/address_provider.dart';
+import '../../auth/domain/models/user_model.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 
 class ProfilePage extends ConsumerWidget {
@@ -104,6 +107,13 @@ class ProfilePage extends ConsumerWidget {
                       lastName: user?.lastName ?? _lastName(profileName),
                       bloodGroup: user?.bloodGroup ?? 'O+',
                       willing: user?.willingToDonateBlood ?? false,
+                      onEdit: signedIn
+                          ? () => AppModalSheet.show<void>(
+                              context: context,
+                              title: 'Edit Profile',
+                              child: _EditProfileForm(user: user),
+                            )
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     const _OrdersSummary(),
@@ -182,7 +192,9 @@ class _ProfileHeader extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 border: Border.all(
-                  color: Colors.red.withValues(alpha: 0.6),
+                  color: actionLabel == 'Log-Out'
+                      ? AppColors.guestIndicator.withValues(alpha: 0.6)
+                      : AppColors.surface,
                   width: 1,
                 ),
                 borderRadius: BorderRadius.circular(6),
@@ -214,7 +226,7 @@ class _ProfileHeader extends StatelessWidget {
               // Avatar
               const CircleAvatar(
                 radius: 26,
-                backgroundColor: Color(0xFFE9F2FF),
+                backgroundColor: AppColors.primaryLight,
                 child: Icon(
                   Icons.person_outline,
                   color: AppColors.primary,
@@ -321,11 +333,13 @@ class _PersonalInfoCard extends StatelessWidget {
     required this.lastName,
     required this.bloodGroup,
     required this.willing,
+    required this.onEdit,
   });
   final String firstName;
   final String lastName;
   final String bloodGroup;
   final bool willing;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -354,7 +368,7 @@ class _PersonalInfoCard extends StatelessWidget {
                 ),
               ),
               TextButton.icon(
-                onPressed: () {},
+                onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 13),
                 label: const Text('Edit'),
                 style: TextButton.styleFrom(
@@ -396,6 +410,148 @@ class _PersonalInfoCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditProfileForm extends ConsumerStatefulWidget {
+  final UserModel user;
+
+  const _EditProfileForm({required this.user});
+
+  @override
+  ConsumerState<_EditProfileForm> createState() => _EditProfileFormState();
+}
+
+class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
+  static const _bloodGroups = [
+    'A+',
+    'A-',
+    'B+',
+    'B-',
+    'AB+',
+    'AB-',
+    'O+',
+    'O-',
+  ];
+
+  late final TextEditingController _firstNameController;
+  late final TextEditingController _lastNameController;
+  late String _bloodGroup;
+  late bool _willing;
+  bool _isSaving = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _firstNameController = TextEditingController(text: widget.user.firstName);
+    _lastNameController = TextEditingController(text: widget.user.lastName);
+    _bloodGroup = _bloodGroups.contains(widget.user.bloodGroup)
+        ? widget.user.bloodGroup!
+        : 'O+';
+    _willing = widget.user.willingToDonateBlood;
+  }
+
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final firstName = _firstNameController.text.trim();
+    final lastName = _lastNameController.text.trim();
+    if (firstName.isEmpty || lastName.isEmpty) {
+      setState(() => _errorMessage = 'First and last name are required.');
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+    try {
+      await ref
+          .read(authStateProvider.notifier)
+          .updateProfile(
+            widget.user.copyWith(
+              firstName: firstName,
+              lastName: lastName,
+              bloodGroup: _bloodGroup,
+              willingToDonateBlood: _willing,
+            ),
+          );
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorMessage = 'Could not update profile. Please try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          label: 'First Name',
+          controller: _firstNameController,
+          enabled: !_isSaving,
+        ),
+        const SizedBox(height: AppSpacing.spaceMd),
+        AppTextField(
+          label: 'Last Name',
+          controller: _lastNameController,
+          enabled: !_isSaving,
+        ),
+        const SizedBox(height: AppSpacing.spaceMd),
+        DropdownButtonFormField<String>(
+          initialValue: _bloodGroup,
+          decoration: const InputDecoration(labelText: 'Blood Group'),
+          items: _bloodGroups
+              .map(
+                (group) => DropdownMenuItem(value: group, child: Text(group)),
+              )
+              .toList(),
+          onChanged: _isSaving
+              ? null
+              : (value) {
+                  if (value != null) setState(() => _bloodGroup = value);
+                },
+        ),
+        const SizedBox(height: AppSpacing.spaceMd),
+        Material(
+          color: AppColors.surface,
+          child: SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Willing to Donate Blood'),
+            value: _willing,
+            onChanged: _isSaving
+                ? null
+                : (value) => setState(() => _willing = value),
+          ),
+        ),
+        if (_errorMessage != null) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          Text(
+            _errorMessage!,
+            style: AppTypography.caption.copyWith(
+              color: AppColors.statusCancelledForeground,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.spaceLg),
+        AppButton(
+          label: 'Save Changes',
+          isLoading: _isSaving,
+          onPressed: _isSaving ? null : _save,
+        ),
+      ],
     );
   }
 }
@@ -538,22 +694,25 @@ class _MenuCard extends StatelessWidget {
       child: Column(
         children: items
             .map(
-              (item) => ListTile(
-                dense: true,
-                visualDensity: const VisualDensity(vertical: -3),
-                leading: Icon(item.$2, color: item.$4, size: 19),
-                title: Text(
-                  item.$1,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textPrimary,
+              (item) => Material(
+                color: AppColors.surface,
+                child: ListTile(
+                  dense: true,
+                  visualDensity: const VisualDensity(vertical: -3),
+                  leading: Icon(item.$2, color: item.$4, size: 19),
+                  title: Text(
+                    item.$1,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
                   ),
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 17,
+                    color: AppColors.textMuted,
+                  ),
+                  onTap: () => this.context.pushNamed(item.$3),
                 ),
-                trailing: const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 17,
-                  color: AppColors.textMuted,
-                ),
-                onTap: () => this.context.pushNamed(item.$3),
               ),
             )
             .toList(),
@@ -576,7 +735,7 @@ class _Card extends StatelessWidget {
       border: Border.all(color: AppColors.border),
       boxShadow: const [
         BoxShadow(
-          color: Color(0x26000000),
+          color: AppColors.shadowMedium,
           blurRadius: 4,
           offset: Offset(0, 2),
         ),

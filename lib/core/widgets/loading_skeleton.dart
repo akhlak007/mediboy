@@ -21,8 +21,8 @@ class AppShimmer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: baseColor ?? const Color(0xFFE2E8F0),
-      highlightColor: highlightColor ?? const Color(0xFFF8FAFC),
+      baseColor: baseColor ?? AppColors.border,
+      highlightColor: highlightColor ?? AppColors.background,
       period: period,
       direction: ShimmerDirection.ltr,
       child: child,
@@ -44,7 +44,7 @@ class ShimmerBone extends StatelessWidget {
     required this.height,
     this.borderRadius,
     this.shape = BoxShape.rectangle,
-    this.color = const Color(0xFFE2E8F0),
+    this.color = AppColors.border,
   });
 
   factory ShimmerBone.circle({required double size, Color? color}) {
@@ -52,7 +52,7 @@ class ShimmerBone extends StatelessWidget {
       width: size,
       height: size,
       shape: BoxShape.circle,
-      color: color ?? const Color(0xFFE2E8F0),
+      color: color ?? AppColors.border,
     );
   }
 
@@ -65,7 +65,7 @@ class ShimmerBone extends StatelessWidget {
       width: width,
       height: height,
       borderRadius: BorderRadius.circular(height / 2),
-      color: color ?? const Color(0xFFE2E8F0),
+      color: color ?? AppColors.border,
     );
   }
 
@@ -206,7 +206,7 @@ class OrderControlsSkeleton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+                border: Border.all(color: AppColors.border, width: 1.2),
               ),
               child: Row(
                 children: const [
@@ -228,7 +228,7 @@ class OrderControlsSkeleton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+                border: Border.all(color: AppColors.border, width: 1.2),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -292,16 +292,18 @@ class OrderCardSkeleton extends StatelessWidget {
               children: [
                 const ShimmerBone(width: 14, height: 14),
                 const SizedBox(width: 6),
-                const Expanded(
-                  child: ShimmerBone(width: 120, height: 11),
-                ),
+                const Expanded(child: ShimmerBone(width: 120, height: 11)),
                 ShimmerBone.circle(size: 22),
                 const SizedBox(width: 6),
                 const ShimmerBone(width: 48, height: 12),
               ],
             ),
             const SizedBox(height: AppSpacing.spaceSm),
-            const Divider(color: Color(0xFFF1F5F9), height: 1, thickness: 1),
+            const Divider(
+              color: AppColors.surfaceSecondary,
+              height: 1,
+              thickness: 1,
+            ),
             const SizedBox(height: AppSpacing.spaceSm),
 
             // Row 3: 4 Columns (Payment Method, Payment Status, Prepaid, Grand Total)
@@ -387,7 +389,7 @@ class OrderCardSkeleton extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: AppColors.border),
                     ),
                     alignment: Alignment.center,
                     child: const ShimmerBone(width: 75, height: 12),
@@ -400,7 +402,7 @@ class OrderCardSkeleton extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: AppColors.border),
                     ),
                     alignment: Alignment.center,
                     child: const ShimmerBone(width: 75, height: 12),
@@ -446,8 +448,10 @@ class PharmacyCardsSkeleton extends StatelessWidget {
                 Container(
                   height: 100,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
                   ),
                 ),
                 Padding(
@@ -499,8 +503,10 @@ class PopularProductsSkeleton extends StatelessWidget {
                 Container(
                   height: 95,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
                   ),
                 ),
                 Padding(
@@ -539,7 +545,7 @@ class AddressCardSkeleton extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppColors.border),
       ),
       padding: const EdgeInsets.all(AppSpacing.spaceLg),
       child: AppShimmer(
@@ -732,7 +738,7 @@ class ProductGridCardSkeleton extends StatelessWidget {
             Container(
               height: 110,
               decoration: const BoxDecoration(
-                color: Color(0xFFE2E8F0),
+                color: AppColors.border,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
               ),
             ),

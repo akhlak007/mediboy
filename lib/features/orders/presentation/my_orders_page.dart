@@ -12,6 +12,7 @@ import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_skeleton.dart';
 import '../../../core/widgets/order_card.dart';
+import '../../../core/widgets/auth_required_state.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
 import '../domain/models/order_model.dart';
@@ -86,6 +87,24 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         ref.watch(authStateProvider).status == AuthStatus.authenticated;
     final topPadding = MediaQuery.paddingOf(context).top;
 
+    if (!isAuthenticated) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(title: const Text('My Orders')),
+        body: AuthRequiredState(
+          title: 'Sign in to view your orders',
+          description:
+              'To view order history and track deliveries, please log in or create an account.',
+          onSignIn: () => context.goNamed(RouteNames.login),
+        ),
+        bottomNavigationBar: MediboyBottomNav(
+          currentIndex: 2,
+          showAuthenticatedBadges: false,
+          onTap: (index) => _navigate(context, index, false),
+        ),
+      );
+    }
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -97,9 +116,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
               left: 0,
               right: 0,
               height: topPadding + 140,
-              child: const ColoredBox(
-                color: AppColors.ordersHeader,
-              ),
+              child: const ColoredBox(color: AppColors.ordersHeader),
             ),
             SafeArea(
               bottom: false,
@@ -129,12 +146,9 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                             onSelected: (status) {
                               _resetPage();
                               ref
-                                  .read(
-                                    orderFilterStatusProvider
-                                        .notifier,
-                                  )
-                                  .state =
-                              status;
+                                      .read(orderFilterStatusProvider.notifier)
+                                      .state =
+                                  status;
                             },
                           ),
                           loading: () => const StatusSummarySkeleton(),
@@ -144,12 +158,9 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                             onSelected: (status) {
                               _resetPage();
                               ref
-                                  .read(
-                                    orderFilterStatusProvider
-                                        .notifier,
-                                  )
-                                  .state =
-                              status;
+                                      .read(orderFilterStatusProvider.notifier)
+                                      .state =
+                                  status;
                             },
                           ),
                         ),
@@ -159,23 +170,13 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                           selectedStatus: selectedStatus,
                           onSearch: (value) {
                             _resetPage();
-                            ref
-                                .read(
-                                  orderSearchQueryProvider
-                                      .notifier,
-                                )
-                                .state =
-                            value;
+                            ref.read(orderSearchQueryProvider.notifier).state =
+                                value;
                           },
                           onStatusChanged: (status) {
                             _resetPage();
-                            ref
-                                .read(
-                                  orderFilterStatusProvider
-                                      .notifier,
-                                )
-                                .state =
-                            status;
+                            ref.read(orderFilterStatusProvider.notifier).state =
+                                status;
                           },
                         ),
                         const SizedBox(height: AppSpacing.spaceMd),
@@ -189,40 +190,40 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                           return EmptyState(
                             icon: Icons.receipt_long_outlined,
                             title: 'No Orders Found',
-                            description:
-                                'No orders match your current search.',
+                            description: 'No orders match your current search.',
                             buttonLabel: 'Clear Filters',
                             onAction: () {
                               _searchController.clear();
                               _resetPage();
                               ref
-                                  .read(
-                                    orderSearchQueryProvider
-                                        .notifier,
-                                  )
-                                  .state =
-                              '';
+                                      .read(orderSearchQueryProvider.notifier)
+                                      .state =
+                                  '';
                               ref
-                                  .read(
-                                    orderFilterStatusProvider
-                                        .notifier,
-                                  )
-                                  .state =
-                              null;
+                                      .read(orderFilterStatusProvider.notifier)
+                                      .state =
+                                  null;
                             },
                           );
                         }
 
                         final totalCount = orders.length;
-                        final totalPages =
-                            (totalCount / _pageSize).ceil().clamp(1, 99999);
-                        final safeCurrentPage =
-                            _currentPage.clamp(1, totalPages);
+                        final totalPages = (totalCount / _pageSize)
+                            .ceil()
+                            .clamp(1, 99999);
+                        final safeCurrentPage = _currentPage.clamp(
+                          1,
+                          totalPages,
+                        );
                         final startIndex = (safeCurrentPage - 1) * _pageSize;
-                        final endIndex =
-                            (startIndex + _pageSize).clamp(0, totalCount);
-                        final pagedOrders =
-                            orders.sublist(startIndex, endIndex);
+                        final endIndex = (startIndex + _pageSize).clamp(
+                          0,
+                          totalCount,
+                        );
+                        final pagedOrders = orders.sublist(
+                          startIndex,
+                          endIndex,
+                        );
 
                         return Column(
                           children: [
@@ -246,39 +247,26 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                                       ),
                                       child: OrderCard(
                                         order: order,
-                                        onViewDetails: () =>
-                                            context.pushNamed(
-                                              RouteNames.orderDetail,
-                                              pathParameters: {
-                                                'orderNumber':
-                                                    order.orderNumber,
-                                              },
-                                            ),
+                                        onViewDetails: () => context.pushNamed(
+                                          RouteNames.orderDetail,
+                                          pathParameters: {
+                                            'orderNumber': order.orderNumber,
+                                          },
+                                        ),
                                         onCancelOrder: () async {
                                           await ref
-                                              .read(
-                                                orderRepositoryProvider,
-                                              )
-                                              .cancelOrder(
-                                                order.orderNumber,
-                                              );
-                                          ref.invalidate(
-                                            allOrdersProvider,
-                                          );
-                                          ref.invalidate(
-                                            ordersListProvider,
-                                          );
+                                              .read(orderRepositoryProvider)
+                                              .cancelOrder(order.orderNumber);
+                                          ref.invalidate(allOrdersProvider);
+                                          ref.invalidate(ordersListProvider);
                                         },
                                         onOrderAgain: () {
                                           for (final item in order.items) {
                                             ref
-                                                .read(
-                                                  cartProvider.notifier,
-                                                )
+                                                .read(cartProvider.notifier)
                                                 .addToCart(
                                                   item.product,
-                                                  quantity:
-                                                      item.quantity,
+                                                  quantity: item.quantity,
                                                 );
                                           }
                                         },
@@ -307,15 +295,12 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                         ),
                         itemCount: 3,
                         itemBuilder: (_, __) => const Padding(
-                          padding: EdgeInsets.only(
-                            bottom: AppSpacing.spaceLg,
-                          ),
+                          padding: EdgeInsets.only(bottom: AppSpacing.spaceLg),
                           child: OrderCardSkeleton(),
                         ),
                       ),
-                      error: (_, __) => const Center(
-                        child: Text('Error loading orders'),
-                      ),
+                      error: (_, __) =>
+                          const Center(child: Text('Error loading orders')),
                     ),
                   ),
                 ],
@@ -368,9 +353,7 @@ class _OrdersHeader extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.ordersHeader,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.25),
-            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
           ),
           child: const Icon(
             Icons.chevron_left_rounded,
@@ -434,11 +417,7 @@ class _StatusSummary extends StatelessWidget {
     final items = [
       (OrderStatus.pending, Icons.access_time_rounded, 'Pending'),
       (OrderStatus.confirmed, Icons.description_outlined, 'Confirmed'),
-      (
-        OrderStatus.outForDelivery,
-        Icons.directions_bike_rounded,
-        'On the Way',
-      ),
+      (OrderStatus.outForDelivery, Icons.directions_bike_rounded, 'On the Way'),
       (OrderStatus.delivered, Icons.inventory_2_outlined, 'Delivered'),
       (OrderStatus.cancelled, Icons.assignment_late_outlined, 'Cancelled'),
     ];
@@ -506,7 +485,9 @@ class _StatusSummary extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: _statusBackground(item.$1),
                           shape: BoxShape.circle,
-                          border: selected ? Border.all(color: color, width: 2) : null,
+                          border: selected
+                              ? Border.all(color: color, width: 2)
+                              : null,
                         ),
                         child: Icon(item.$2, size: 17, color: color),
                       ),
@@ -683,7 +664,7 @@ class _PaginationFooter extends StatelessWidget {
   }) {
     final enabled = onTap != null;
     return Material(
-      color: enabled ? const Color(0xFFE2E8F0) : const Color(0xFFF1F5F9),
+      color: enabled ? AppColors.border : AppColors.surfaceSecondary,
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -694,7 +675,7 @@ class _PaginationFooter extends StatelessWidget {
           child: Icon(
             icon,
             size: 16,
-            color: enabled ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+            color: enabled ? AppColors.textSecondary : AppColors.textMuted,
           ),
         ),
       ),
@@ -726,7 +707,9 @@ class _PaginationFooter extends StatelessWidget {
           ),
           _buildArrowButton(
             icon: Icons.arrow_back_rounded,
-            onTap: currentPage > 1 ? () => onPageChanged(currentPage - 1) : null,
+            onTap: currentPage > 1
+                ? () => onPageChanged(currentPage - 1)
+                : null,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSm),
@@ -741,12 +724,12 @@ class _PaginationFooter extends StatelessWidget {
           ),
           _buildArrowButton(
             icon: Icons.arrow_forward_rounded,
-            onTap:
-                currentPage < totalPages ? () => onPageChanged(currentPage + 1) : null,
+            onTap: currentPage < totalPages
+                ? () => onPageChanged(currentPage + 1)
+                : null,
           ),
         ],
       ),
     );
   }
 }
-

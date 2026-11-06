@@ -1,74 +1,268 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/buttons/app_button.dart';
+import '../../auth/presentation/providers/auth_provider.dart';
+import 'providers/prescription_provider.dart';
 
-class PrescriptionsPage extends StatelessWidget {
+class PrescriptionsPage extends ConsumerStatefulWidget {
   const PrescriptionsPage({super.key});
 
   @override
+  ConsumerState<PrescriptionsPage> createState() => _PrescriptionsPageState();
+}
+
+class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
+  bool _loadRequested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (ref.read(authStateProvider).status == AuthStatus.authenticated) {
+        _loadRequested = true;
+        ref.read(prescriptionProvider.notifier).load();
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authStateProvider);
+    final state = ref.watch(prescriptionProvider);
+
+    if (auth.status == AuthStatus.authenticated && !_loadRequested) {
+      _loadRequested = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(prescriptionProvider.notifier).load();
+      });
+    } else if (auth.status != AuthStatus.authenticated) {
+      _loadRequested = false;
+    }
+
+    if (auth.status != AuthStatus.authenticated) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Prescriptions')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.spaceXl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.lock_outline,
+                  size: 56,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(height: AppSpacing.spaceMd),
+                Text('Login required', style: AppTypography.h3),
+                const SizedBox(height: AppSpacing.spaceSm),
+                const Text('Please log in to manage your prescriptions.'),
+                const SizedBox(height: AppSpacing.spaceLg),
+                AppButton(
+                  label: 'Log In',
+                  onPressed: () => context.pushNamed(RouteNames.login),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Upload Prescription')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.spaceLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: RefreshIndicator(
+        onRefresh: ref.read(prescriptionProvider.notifier).load,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.spaceLg),
           children: [
             Text('Upload Prescription', style: AppTypography.h2),
             Text(
-              'Upload a clear photo of your prescription to order prescribed medicines directly.',
+              'Upload a clear photo or PDF, then select it for an RX order.',
               style: AppTypography.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.spaceXl),
-
-            // Dropzone Box
-            Container(
-              height: 200,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight.withValues(alpha: 0.5),
-                borderRadius: AppRadius.borderLg,
-                border: Border.all(color: AppColors.primary, width: 1.5),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.cloud_upload_outlined,
-                    size: 48,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(height: AppSpacing.spaceSm),
-                  Text(
-                    'Tap to select photo or take picture',
-                    style: AppTypography.h4.copyWith(color: AppColors.primary),
-                  ),
-                  Text('Supports JPG, PNG, PDF', style: AppTypography.caption),
-                ],
+            InkWell(
+              onTap: state.isBusy ? null : () => _pickAndUpload(select: true),
+              borderRadius: AppRadius.borderLg,
+              child: Container(
+                height: 180,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight.withValues(alpha: 0.5),
+                  borderRadius: AppRadius.borderLg,
+                  border: Border.all(color: AppColors.primary, width: 1.5),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (state.isBusy)
+                      const CircularProgressIndicator()
+                    else
+                      const Icon(
+                        Icons.cloud_upload_outlined,
+                        size: 48,
+                        color: AppColors.primary,
+                      ),
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    Text(
+                      'Tap to select files',
+                      style: AppTypography.h4.copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    Text(
+                      'JPG, JPEG, PNG or PDF • Maximum 2 MB',
+                      style: AppTypography.caption,
+                    ),
+                  ],
+                ),
               ),
             ),
+            if (state.error != null) ...[
+              const SizedBox(height: AppSpacing.spaceMd),
+              Text(
+                state.error!,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.statusCancelledForeground,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
             const SizedBox(height: AppSpacing.spaceXl),
-
-            AppButton(
-              label: 'Submit Prescription',
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Prescription uploaded successfully! Pharmacist will review in 15 mins.',
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Saved Prescriptions', style: AppTypography.h3),
+                ),
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: state.isLoading
+                      ? null
+                      : ref.read(prescriptionProvider.notifier).load,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+            if (state.isLoading)
+              const Padding(
+                padding: EdgeInsets.all(AppSpacing.spaceXl),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (state.items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.spaceXl,
+                ),
+                child: Text(
+                  'No prescriptions uploaded yet.',
+                  style: AppTypography.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else
+              ...state.items.map(
+                (item) => Card(
+                  child: CheckboxListTile(
+                    value: state.selectedIds.contains(item.id),
+                    onChanged: state.isBusy
+                        ? null
+                        : (_) => ref
+                              .read(prescriptionProvider.notifier)
+                              .toggle(item.id),
+                    title: Text(
+                      item.fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    backgroundColor: AppColors.statusDeliveredForeground,
+                    subtitle: const Text('Tap to select for checkout'),
+                    secondary: IconButton(
+                      tooltip: 'Delete prescription',
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: AppColors.statusCancelledForeground,
+                      ),
+                      onPressed: state.isBusy
+                          ? null
+                          : () => _confirmDelete(item.id),
+                    ),
                   ),
-                );
-                Navigator.pop(context);
-              },
+                ),
+              ),
+            const SizedBox(height: AppSpacing.spaceLg),
+            AppButton(
+              label: state.selectedValues.isEmpty
+                  ? 'Upload & Select New'
+                  : 'Use Selected (${state.selectionCount})',
+              isLoading: state.isBusy,
+              onPressed: state.selectedValues.isEmpty
+                  ? () => _pickAndUpload(select: true)
+                  : () => context.pop(),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _pickAndUpload({required bool select}) async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+    );
+    if (result == null || !mounted) return;
+    final paths = result.files
+        .map((file) => file.path)
+        .whereType<String>()
+        .toList();
+    if (paths.length != result.files.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('One or more selected files could not be read.'),
+        ),
+      );
+      return;
+    }
+    final success = await ref
+        .read(prescriptionProvider.notifier)
+        .upload(paths, select: select);
+    if (success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Prescription uploaded successfully.')),
+      );
+      if (select && context.canPop()) context.pop();
+    }
+  }
+
+  Future<void> _confirmDelete(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete prescription?'),
+        content: const Text('This prescription will be removed permanently.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(prescriptionProvider.notifier).delete(id);
+    }
   }
 }

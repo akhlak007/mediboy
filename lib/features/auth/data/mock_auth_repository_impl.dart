@@ -35,6 +35,7 @@ class MockAuthRepositoryImpl implements AuthRepository {
     String lastName,
     String phone,
     String password,
+    String otp,
   ) async {
     await Future.delayed(const Duration(milliseconds: 300));
     _currentUser = UserModel(
@@ -47,6 +48,30 @@ class MockAuthRepositoryImpl implements AuthRepository {
       willingToDonateBlood: true,
     );
     return _currentUser!;
+  }
+
+  @override
+  Future<void> sendRegistrationOtp(String phone) async {
+    if (phone.trim().isEmpty) throw ArgumentError('Phone number is required.');
+  }
+
+  @override
+  Future<void> sendPasswordResetOtp(String phone) async {
+    if (phone.trim().isEmpty) throw ArgumentError('Phone number is required.');
+  }
+
+  @override
+  Future<void> verifyPasswordResetOtp(String phone, String otp) async {
+    if (phone.trim().isEmpty || otp.trim().isEmpty) {
+      throw ArgumentError('Phone number and OTP are required.');
+    }
+  }
+
+  @override
+  Future<void> resetPassword(String phone, String password, String otp) async {
+    if (phone.trim().isEmpty || password.isEmpty || otp.trim().isEmpty) {
+      throw ArgumentError('Phone number, OTP, and password are required.');
+    }
   }
 
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../auth/presentation/providers/auth_provider.dart';
 import '../../home/presentation/home_page.dart';
 import 'guest_location_dialog.dart';
 import 'providers/address_provider.dart';
@@ -36,6 +37,7 @@ class _StartupGateState extends ConsumerState<StartupGate> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authStateProvider);
     return ref
         .watch(activeAddressProvider)
         .when(
@@ -55,7 +57,9 @@ class _StartupGateState extends ConsumerState<StartupGate> {
             ),
           ),
           data: (address) {
-            if (address == null) _requireAddress();
+            if (auth.status != AuthStatus.authenticated && address == null) {
+              _requireAddress();
+            }
             return const HomePage();
           },
         );

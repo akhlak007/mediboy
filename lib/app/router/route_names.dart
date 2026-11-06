@@ -12,6 +12,7 @@ class RouteNames {
   static const String profile = 'profile';
   static const String login = 'login';
   static const String register = 'register';
+  static const String resetPassword = 'resetPassword';
   static const String prescriptions = 'prescriptions';
   static const String notifications = 'notifications';
   static const String support = 'support';

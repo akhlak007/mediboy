@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+import 'local_image_provider.dart';
+
 class AppImage extends StatelessWidget {
   final String? imageUrl;
   final double? width;
@@ -8,6 +11,8 @@ class AppImage extends StatelessWidget {
   final IconData fallbackIcon;
   final Color? fallbackBgColor;
   final Color? fallbackIconColor;
+  final String? fallbackAsset;
+  final bool useDefaultFallbackAsset;
   final BorderRadius? borderRadius;
   final int? memCacheWidth;
   final int? memCacheHeight;
@@ -21,6 +26,8 @@ class AppImage extends StatelessWidget {
     this.fallbackIcon = Icons.medication_rounded,
     this.fallbackBgColor,
     this.fallbackIconColor,
+    this.fallbackAsset,
+    this.useDefaultFallbackAsset = true,
     this.borderRadius,
     this.memCacheWidth,
     this.memCacheHeight,
@@ -78,10 +85,23 @@ class AppImage extends StatelessWidget {
         },
       );
     } else {
-      imageWidget = _buildAssetOrIconFallback(
-        targetMemCacheWidth,
-        targetMemCacheHeight,
-      );
+      final provider = localImageProvider(url);
+      imageWidget = provider == null
+          ? _buildAssetOrIconFallback(targetMemCacheWidth, targetMemCacheHeight)
+          : Image(
+              image: ResizeImage.resizeIfNeeded(
+                targetMemCacheWidth,
+                targetMemCacheHeight,
+                provider,
+              ),
+              width: width,
+              height: height,
+              fit: fit,
+              errorBuilder: (_, __, ___) => _buildAssetOrIconFallback(
+                targetMemCacheWidth,
+                targetMemCacheHeight,
+              ),
+            );
     }
 
     if (borderRadius != null) {
@@ -95,14 +115,14 @@ class AppImage extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      color: const Color(0xFFF1F5F9),
+      color: AppColors.surfaceSecondary,
       child: const Center(
         child: SizedBox(
           width: 18,
           height: 18,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: Color(0xFF333082),
+            color: AppColors.primary,
           ),
         ),
       ),
@@ -110,28 +130,34 @@ class AppImage extends StatelessWidget {
   }
 
   Widget _buildAssetOrIconFallback([int? cacheW, int? cacheH]) {
+    final asset =
+        fallbackAsset ??
+        (useDefaultFallbackAsset ? 'assets/images/dummy_medicine.png' : null);
+    if (asset == null || asset.isEmpty) return _buildIconFallback();
     return Image.asset(
-      'assets/images/dummy_medicine.png',
+      asset,
       width: width,
       height: height,
       fit: fit,
       cacheWidth: cacheW,
       cacheHeight: cacheH,
-      errorBuilder: (_, __, ___) => Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: fallbackBgColor ?? const Color(0xFFF8FAFC),
-          borderRadius: borderRadius,
-        ),
-        child: Center(
-          child: Icon(
-            fallbackIcon,
-            color: fallbackIconColor ?? const Color(0xFF333082),
-            size: (height != null && height! < 50) ? 24 : 36,
-          ),
-        ),
-      ),
+      errorBuilder: (_, __, ___) => _buildIconFallback(),
     );
   }
+
+  Widget _buildIconFallback() => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: fallbackBgColor ?? AppColors.background,
+      borderRadius: borderRadius,
+    ),
+    child: Center(
+      child: Icon(
+        fallbackIcon,
+        color: fallbackIconColor ?? AppColors.primary,
+        size: (height != null && height! < 50) ? 24 : 36,
+      ),
+    ),
+  );
 }

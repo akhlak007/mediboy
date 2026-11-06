@@ -160,22 +160,22 @@ class StatusPill extends StatelessWidget {
       case PaymentMethod.bKash:
         return const StatusPill(
           label: 'bKash',
-          backgroundColor: Color(0xFFFCE7F3),
-          foregroundColor: Color(0xFFE2136E),
+          backgroundColor: AppColors.paymentBkashBg,
+          foregroundColor: AppColors.paymentBkashForeground,
           icon: Icons.account_balance_wallet_rounded,
         );
       case PaymentMethod.nagad:
         return const StatusPill(
           label: 'Nagad',
-          backgroundColor: Color(0xFFFFEDD5),
-          foregroundColor: Color(0xFFF7931E),
+          backgroundColor: AppColors.paymentNagadBg,
+          foregroundColor: AppColors.paymentNagadForeground,
           icon: Icons.bolt_rounded,
         );
       case PaymentMethod.rocket:
         return const StatusPill(
           label: 'Rocket',
-          backgroundColor: Color(0xFFF3E8FF),
-          foregroundColor: Color(0xFF8C3494),
+          backgroundColor: AppColors.paymentRocketBg,
+          foregroundColor: AppColors.paymentRocketForeground,
           icon: Icons.rocket_launch_rounded,
         );
       case PaymentMethod.cashOnDelivery:

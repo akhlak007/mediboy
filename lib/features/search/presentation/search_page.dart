@@ -71,8 +71,27 @@ class SearchPage extends ConsumerWidget {
                           pathParameters: {'id': product.id},
                         );
                       },
-                      onAddToCart: () {
-                        ref.read(cartProvider.notifier).addToCart(product);
+                      onAddToCart: () async {
+                        try {
+                          final detailedProduct = await ref.read(
+                            productDetailDataProvider(product.id).future,
+                          );
+                          if (!context.mounted) return;
+                          if (detailedProduct == null) {
+                            ref.invalidate(
+                              productDetailDataProvider(product.id),
+                            );
+                            _showCartError(context);
+                            return;
+                          }
+                          await ref
+                              .read(cartProvider.notifier)
+                              .addToCart(detailedProduct);
+                        } catch (_) {
+                          if (!context.mounted) return;
+                          ref.invalidate(productDetailDataProvider(product.id));
+                          _showCartError(context);
+                        }
                       },
                     );
                   },
@@ -94,6 +113,14 @@ class SearchPage extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showCartError(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Unable to load this product. Please try again.'),
       ),
     );
   }

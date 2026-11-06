@@ -3,9 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import 'router/app_router.dart';
 
-final appThemeModeProvider = StateProvider<ThemeMode>(
-  (ref) => ThemeMode.light,
-);
+final appThemeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
 
 class MediboyApp extends ConsumerWidget {
   const MediboyApp({super.key});

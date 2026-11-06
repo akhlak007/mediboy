@@ -5,7 +5,9 @@ class PharmacyModel {
   final String address;
   final String hours;
   final String eta;
+  final double distanceKm;
   final String? imageUrl;
+  final String? zoneId;
 
   const PharmacyModel({
     required this.id,
@@ -14,6 +16,8 @@ class PharmacyModel {
     required this.address,
     required this.hours,
     required this.eta,
+    required this.distanceKm,
     this.imageUrl,
+    this.zoneId,
   });
 }

@@ -35,8 +35,8 @@ enum PaymentStatus {
 }
 
 enum PaymentMethod {
-  cashOnDelivery('Cash on Delivery'),
-  cash('Cash'),
+  cashOnDelivery('COD'),
+  cash('COD'),
   online('Online Payment'),
   bKash('bKash'),
   nagad('Nagad'),
@@ -51,11 +51,13 @@ enum PaymentMethod {
 }
 
 class OrderItemModel {
+  final String? cartItemId;
   final ProductModel product;
   final int quantity;
   final double unitPrice;
 
   const OrderItemModel({
+    this.cartItemId,
     required this.product,
     required this.quantity,
     required this.unitPrice,
@@ -65,6 +67,7 @@ class OrderItemModel {
 }
 
 class OrderModel {
+  final String? serverId;
   final String orderNumber;
   final String date;
   final String time;
@@ -77,8 +80,15 @@ class OrderModel {
   final String customerName;
   final String deliveryAddress;
   final String assignedDeliveryPerson;
+  final double? mrpTotal;
+  final double offerTotal;
+  final double deliveryFee;
+  final bool requiredPrepaid;
+  final double prepaidBalance;
+  final String deliveryCode;
 
   const OrderModel({
+    this.serverId,
     required this.orderNumber,
     required this.date,
     required this.time,
@@ -91,7 +101,48 @@ class OrderModel {
     this.customerName = 'Mediboy Customer',
     this.deliveryAddress = 'Chasara, Narayanganj',
     this.assignedDeliveryPerson = 'Not assigned',
+    this.mrpTotal,
+    this.offerTotal = 0,
+    this.deliveryFee = 0,
+    this.requiredPrepaid = false,
+    this.prepaidBalance = 0,
+    this.deliveryCode = '',
   });
 
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
+
+  double get resolvedMrpTotal =>
+      mrpTotal ??
+      items.fold(0, (sum, item) => sum + (item.product.mrp * item.quantity));
+
+  bool get hasOutstandingPrepaid => requiredPrepaid || prepaidBalance > 0;
+
+  OrderModel copyWith({
+    OrderStatus? status,
+    PaymentStatus? paymentStatus,
+    PaymentMethod? paymentMethod,
+    double? grandTotal,
+    bool? requiredPrepaid,
+    double? prepaidBalance,
+  }) => OrderModel(
+    serverId: serverId,
+    orderNumber: orderNumber,
+    date: date,
+    time: time,
+    status: status ?? this.status,
+    paymentStatus: paymentStatus ?? this.paymentStatus,
+    paymentMethod: paymentMethod ?? this.paymentMethod,
+    grandTotal: grandTotal ?? this.grandTotal,
+    pharmacy: pharmacy,
+    items: items,
+    customerName: customerName,
+    deliveryAddress: deliveryAddress,
+    assignedDeliveryPerson: assignedDeliveryPerson,
+    mrpTotal: mrpTotal,
+    offerTotal: offerTotal,
+    deliveryFee: deliveryFee,
+    requiredPrepaid: requiredPrepaid ?? this.requiredPrepaid,
+    prepaidBalance: prepaidBalance ?? this.prepaidBalance,
+    deliveryCode: deliveryCode,
+  );
 }
