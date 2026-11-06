@@ -32,45 +32,60 @@ class WalletRules {
   final double minimumOrderAmount;
   final double minimumUsage;
   final double maximumUsage;
+  final double maxUsagePercentage;
 
   const WalletRules({
     required this.minimumOrderAmount,
     required this.minimumUsage,
     required this.maximumUsage,
+    this.maxUsagePercentage = 100.0,
   });
 
   factory WalletRules.fromApi(Map<String, dynamic> response) {
     final nested = response['wallet_rule'] ?? response['data'] ?? response;
     final map = asJsonMap(nested, context: 'wallet rules');
-    final minimumOrderAmount = _requiredMoney(map, const [
-      'minimum_order_amount',
+    final minimumOrderAmount = _readMoney(map, const [
       'min_order_amount',
+      'minimum_order_amount',
+      'min_order',
       'minimum_order',
       'order_minimum',
-    ]);
-    final minimumUsage = _requiredMoney(map, const [
-      'minimum_wallet_usage',
+    ], fallback: 0.0);
+    final minimumUsage = _readMoney(map, const [
+      'min_wallet_use_amount',
       'min_wallet_usage',
+      'minimum_wallet_usage',
       'minimum_wallet_amount',
       'min_wallet_amount',
-    ]);
-    final maximumUsage = _requiredMoney(map, const [
-      'maximum_wallet_usage',
+    ], fallback: 1.0);
+    var maximumUsage = _readMoney(map, const [
+      'max_wallet_use_amount',
       'max_wallet_usage',
+      'maximum_wallet_usage',
       'maximum_wallet_amount',
       'max_wallet_amount',
-    ]);
+    ], fallback: 1000.0);
+    final percentage = _readMoney(map, const [
+      'max_wallet_use_percentage',
+      'max_wallet_percentage',
+      'wallet_percentage',
+    ], fallback: 100.0);
     if (maximumUsage < minimumUsage) {
-      throw const ApiException('The server returned invalid wallet limits.');
+      maximumUsage = minimumUsage;
     }
     return WalletRules(
       minimumOrderAmount: minimumOrderAmount,
       minimumUsage: minimumUsage,
       maximumUsage: maximumUsage,
+      maxUsagePercentage: percentage,
     );
   }
 
-  static double _requiredMoney(Map<String, dynamic> map, List<String> keys) {
+  static double _readMoney(
+    Map<String, dynamic> map,
+    List<String> keys, {
+    required double fallback,
+  }) {
     Object? raw;
     for (final key in keys) {
       if (map.containsKey(key)) {
@@ -78,9 +93,10 @@ class WalletRules {
         break;
       }
     }
-    final value = double.tryParse(raw?.toString() ?? '');
+    if (raw == null) return fallback;
+    final value = double.tryParse(raw.toString().trim());
     if (value == null || !value.isFinite || value < 0) {
-      throw const ApiException('The server returned invalid wallet limits.');
+      return fallback;
     }
     return value;
   }
@@ -400,12 +416,21 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
           rethrow;
         }
       }
-      final walletBalance = await _ref
-          .read(accountApiServiceProvider)
-          .walletBalance();
-      final walletRules = WalletRules.fromApi(
-        await _ref.read(commerceApiServiceProvider).walletRule(),
-      );
+      double walletBalance = 0.0;
+      try {
+        walletBalance = await _ref
+            .read(accountApiServiceProvider)
+            .walletBalance();
+      } catch (e) {
+        debugPrint('[Checkout Flow] walletBalance failed: $e');
+      }
+      WalletRules? walletRules;
+      try {
+        final rulesJson = await _ref.read(commerceApiServiceProvider).walletRule();
+        walletRules = WalletRules.fromApi(rulesJson);
+      } catch (e) {
+        debugPrint('[Checkout Flow] walletRules failed: $e');
+      }
       if (generation != _generation) return;
       final selectedPharmacy = pharmacies.firstWhere(
         (pharmacy) => pharmacy.id == preferredPharmacyId,
