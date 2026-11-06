@@ -85,6 +85,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   : cartDraft.pharmacy,
               selfPickup: selfPickup,
               priority: _priority,
+              fallbackDeliveryFee: cartDraft.deliveryFee,
             );
         if (hasRx) {
           ref.read(prescriptionProvider.notifier).load();
@@ -122,6 +123,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   preferredPharmacy: cartDraft.pharmacy,
                   selfPickup: cartDraft.selfPickup,
                   priority: _priority,
+                  fallbackDeliveryFee: cartDraft.deliveryFee,
                 );
           }
         },
@@ -519,6 +521,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           preferredPharmacy: draft.pharmacy,
           selfPickup: draft.selfPickup,
           priority: _priority,
+          fallbackDeliveryFee: draft.deliveryFee,
         );
   }
 

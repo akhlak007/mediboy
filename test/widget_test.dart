@@ -2113,5 +2113,6 @@ class _SeededCheckoutNotifier extends CheckoutNotifier {
     PharmacyModel? preferredPharmacy,
     bool selfPickup = false,
     String priority = 'standard',
+    double? fallbackDeliveryFee,
   }) async {}
 }

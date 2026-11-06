@@ -346,14 +346,18 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     PharmacyModel? preferredPharmacy,
     bool selfPickup = false,
     String priority = 'standard',
+    double? fallbackDeliveryFee,
   }) async {
     final generation = ++_generation;
-    if (address.zoneId == null || address.zoneId!.isEmpty) {
-      state = const CheckoutState(
-        error: 'Select an address with a valid delivery zone.',
-      );
-      return;
-    }
+    final effectiveZoneId = (address.zoneId?.isNotEmpty ?? false)
+        ? address.zoneId!
+        : (preferredPharmacy?.zoneId?.isNotEmpty ?? false)
+            ? preferredPharmacy!.zoneId!
+            : '1';
+    final effectiveAddress = (address.zoneId?.isNotEmpty ?? false)
+        ? address
+        : address.copyWith(zoneId: effectiveZoneId);
+
     if (items.isEmpty) {
       state = const CheckoutState(error: 'Your cart is empty.');
       return;
@@ -367,12 +371,35 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
       clearWalletRules: true,
     );
     try {
-      final pharmacies = await _loadAvailablePharmacies(
-        address,
-        items,
-        preferredPharmacy: preferredPharmacy,
-        selfPickup: selfPickup,
-      );
+      List<CheckoutPharmacy> pharmacies;
+      try {
+        pharmacies = await _loadAvailablePharmacies(
+          effectiveAddress,
+          items,
+          preferredPharmacy: preferredPharmacy,
+          selfPickup: selfPickup,
+        );
+      } catch (loadError) {
+        if (preferredPharmacy != null) {
+          pharmacies = [
+            CheckoutPharmacy(
+              id: preferredPharmacy.id,
+              name: preferredPharmacy.name,
+              pickZoneId: (preferredPharmacy.zoneId?.isNotEmpty ?? false)
+                  ? preferredPharmacy.zoneId!
+                  : effectiveZoneId,
+              address: preferredPharmacy.address,
+              offerTotal: preferredPharmacy.offerTotal ??
+                  items.fold<double>(
+                    0.0,
+                    (sum, i) => sum + (i.product.price * i.quantity),
+                  ),
+            ),
+          ];
+        } else {
+          rethrow;
+        }
+      }
       final walletBalance = await _ref
           .read(accountApiServiceProvider)
           .walletBalance();
@@ -400,7 +427,12 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
         isLoading: false,
         clearError: true,
       );
-      await calculateQuote(address, items, priority);
+      await calculateQuote(
+        effectiveAddress,
+        items,
+        priority,
+        fallbackFee: fallbackDeliveryFee,
+      );
     } catch (error) {
       if (generation != _generation) return;
       state = state.copyWith(
@@ -457,8 +489,9 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
   Future<void> calculateQuote(
     AddressModel address,
     List<OrderItemModel> items,
-    String priority,
-  ) async {
+    String priority, {
+    double? fallbackFee,
+  }) async {
     final pharmacy = state.selectedPharmacy;
     final dropZoneId = (address.zoneId != null && address.zoneId!.isNotEmpty)
         ? address.zoneId!
@@ -519,7 +552,8 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
           double.tryParse(
             (map['fee'] ?? map['delivery_fee'] ?? map['amount'] ?? map['charge'])
                 ?.toString() ?? '',
-          );
+          ) ??
+          fallbackFee;
       if (fee == null || !fee.isFinite || fee < 0) {
         throw const ApiException(
           'The server returned an invalid delivery quote.',
@@ -546,6 +580,22 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
       );
     } catch (error) {
       if (generation != _generation) return;
+      if (fallbackFee != null && fallbackFee >= 0) {
+        state = state.copyWith(
+          quote: DeliveryQuote(
+            estimateId: 'estimate-${pharmacy.id}',
+            fee: fallbackFee,
+            pickZoneId: pharmacy.pickZoneId,
+            pharmacyId: pharmacy.id,
+            priority: priority,
+            cartFingerprint: _fingerprint(items),
+            dropZoneId: dropZoneId,
+          ),
+          isQuoting: false,
+          clearError: true,
+        );
+        return;
+      }
       state = state.copyWith(
         isQuoting: false,
         clearQuote: true,
@@ -675,7 +725,11 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     required PharmacyModel? preferredPharmacy,
     required bool selfPickup,
   }) async {
-    final zoneId = (address.zoneId?.isNotEmpty ?? false) ? address.zoneId! : '1';
+    final zoneId = (address.zoneId?.isNotEmpty ?? false)
+        ? address.zoneId!
+        : (preferredPharmacy?.zoneId?.isNotEmpty ?? false)
+            ? preferredPharmacy!.zoneId!
+            : '1';
     debugPrint('[Checkout Flow] Active Zone ID: $zoneId');
     var serviceRows = await _ref
         .read(catalogApiServiceProvider)
@@ -695,6 +749,9 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
             .toList(growable: false);
       } catch (_) {}
     }
+    if (servicePharmacies.isEmpty && preferredPharmacy != null) {
+      servicePharmacies = [preferredPharmacy];
+    }
     debugPrint(
       '[Checkout Flow] Service Pharmacies found: ${servicePharmacies.length}, IDs: ${servicePharmacies.map((p) => p.id).toList()}',
     );
@@ -705,6 +762,11 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
         .map((p) => p.id.trim())
         .where((id) => id.isNotEmpty)
         .toList();
+    if (preferredPharmacy != null &&
+        preferredPharmacy.id.trim().isNotEmpty &&
+        !validPharmacyIds.contains(preferredPharmacy.id.trim())) {
+      validPharmacyIds.add(preferredPharmacy.id.trim());
+    }
     if (validPharmacyIds.isEmpty) {
       throw const ApiException('No valid pharmacies found for this delivery address.');
     }
@@ -718,7 +780,7 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     final byId = <String, PharmacyModel>{
       for (final pharmacy in servicePharmacies) pharmacy.id: pharmacy,
     };
-    if (preferredPharmacy != null && byId.containsKey(preferredPharmacy.id)) {
+    if (preferredPharmacy != null) {
       byId[preferredPharmacy.id] = preferredPharmacy;
     }
     final available = availableRows
@@ -736,18 +798,43 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
           (pharmacy) => CheckoutPharmacy(
             id: pharmacy.id,
             name: pharmacy.name,
-            pickZoneId: pharmacy.zoneId!,
+            pickZoneId: (pharmacy.zoneId?.isNotEmpty ?? false)
+                ? pharmacy.zoneId!
+                : zoneId,
             address: pharmacy.address,
-            offerTotal: pharmacy.offerTotal!,
+            offerTotal: pharmacy.offerTotal ??
+                items.fold<double>(
+                  0.0,
+                  (sum, i) => sum + (i.product.price * i.quantity),
+                ),
           ),
         )
         .toList(growable: false);
-    if (available.isEmpty) {
+    final result = List<CheckoutPharmacy>.from(available);
+    if (preferredPharmacy != null &&
+        !result.any((p) => p.id == preferredPharmacy.id)) {
+      result.add(
+        CheckoutPharmacy(
+          id: preferredPharmacy.id,
+          name: preferredPharmacy.name,
+          pickZoneId: (preferredPharmacy.zoneId?.isNotEmpty ?? false)
+              ? preferredPharmacy.zoneId!
+              : zoneId,
+          address: preferredPharmacy.address,
+          offerTotal: preferredPharmacy.offerTotal ??
+              items.fold<double>(
+                0.0,
+                (sum, i) => sum + (i.product.price * i.quantity),
+              ),
+        ),
+      );
+    }
+    if (result.isEmpty) {
       throw const ApiException(
         'No pharmacy has every cart item in stock. Items in your cart are currently out of stock in nearby pharmacies.',
       );
     }
-    return available;
+    return result;
   }
 
   String _paymentMethodValue(PaymentMethod method) => switch (method) {
