@@ -1242,6 +1242,7 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
         const SizedBox(height: AppSpacing.spaceSm),
         if (widget.selfPickup)
           _DeliveryServiceTypeCard(
+            width: double.infinity,
             icon: Icons.storefront_outlined,
             title: 'Self Pickup',
             time: 'Pick up at store',
@@ -1250,55 +1251,76 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
             isLoading: false,
             onTap: null,
           )
-        else ...[
-          _DeliveryServiceTypeCard(
-            icon: Icons.local_shipping_outlined,
-            title: 'Standard',
-            time: standardFee?.estDeliveryTime ?? '2-3hr',
-            fee: selectedPharmacy == null
-                ? null
-                : (standardFee?.deliveryCharge ?? _calculatedDeliveryFee),
-            isSelected: _priority == 'standard',
-            isLoading: _isCalculatingDeliveryFee,
-            onTap: () {
-              setState(() {
-                _priority = 'standard';
-                if (standardFee != null) {
-                  _calculatedDeliveryFee = standardFee.deliveryCharge;
-                }
-              });
-              if (_selectedPharmacyId != null &&
-                  standardFee == null &&
-                  !_isCalculatingDeliveryFee) {
-                _calculateDeliveryFee(_selectedPharmacyId!);
-              }
-            },
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                _DeliveryServiceTypeCard(
+                  width: 220,
+                  icon: Icons.local_shipping_outlined,
+                  title: 'Standard',
+                  time: standardFee?.estDeliveryTime ?? '2-3hr',
+                  fee: selectedPharmacy == null
+                      ? null
+                      : (standardFee?.deliveryCharge ?? _calculatedDeliveryFee),
+                  isSelected: _priority == 'standard',
+                  isLoading: _isCalculatingDeliveryFee,
+                  onTap: () {
+                    setState(() {
+                      _priority = 'standard';
+                      if (standardFee != null) {
+                        _calculatedDeliveryFee = standardFee.deliveryCharge;
+                      }
+                    });
+                    if (_selectedPharmacyId != null &&
+                        standardFee == null &&
+                        !_isCalculatingDeliveryFee) {
+                      _calculateDeliveryFee(_selectedPharmacyId!);
+                    }
+                  },
+                ),
+                const SizedBox(width: AppSpacing.spaceSm),
+                _DeliveryServiceTypeCard(
+                  width: 220,
+                  icon: Icons.bolt_outlined,
+                  title: 'Express',
+                  time: expressFee?.estDeliveryTime ?? '1-2hr',
+                  fee: selectedPharmacy == null
+                      ? null
+                      : expressFee?.deliveryCharge,
+                  isSelected: _priority == 'express',
+                  isLoading: _isCalculatingDeliveryFee,
+                  onTap: () {
+                    setState(() {
+                      _priority = 'express';
+                      if (expressFee != null) {
+                        _calculatedDeliveryFee = expressFee.deliveryCharge;
+                      }
+                    });
+                    if (_selectedPharmacyId != null &&
+                        expressFee == null &&
+                        !_isCalculatingDeliveryFee) {
+                      _calculateDeliveryFee(_selectedPharmacyId!);
+                    }
+                  },
+                ),
+                const SizedBox(width: AppSpacing.spaceSm),
+                const _DeliveryServiceTypeCard(
+                  width: 220,
+                  icon: Icons.access_time_rounded,
+                  title: 'Instant',
+                  time: 'Not available',
+                  fee: null,
+                  isSelected: false,
+                  isUnavailable: true,
+                  isLoading: false,
+                  onTap: null,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.spaceSm),
-          _DeliveryServiceTypeCard(
-            icon: Icons.bolt_outlined,
-            title: 'Instant Delivery',
-            time: expressFee?.estDeliveryTime ?? '1-2hr',
-            fee: selectedPharmacy == null
-                ? null
-                : expressFee?.deliveryCharge,
-            isSelected: _priority == 'express',
-            isLoading: _isCalculatingDeliveryFee,
-            onTap: () {
-              setState(() {
-                _priority = 'express';
-                if (expressFee != null) {
-                  _calculatedDeliveryFee = expressFee.deliveryCharge;
-                }
-              });
-              if (_selectedPharmacyId != null &&
-                  expressFee == null &&
-                  !_isCalculatingDeliveryFee) {
-                _calculateDeliveryFee(_selectedPharmacyId!);
-              }
-            },
-          ),
-        ],
         if (_deliveryFeeError != null) ...[
           const SizedBox(height: AppSpacing.spaceXs),
           Text(
@@ -1609,6 +1631,8 @@ class _DeliveryServiceTypeCard extends StatelessWidget {
   final double? fee;
   final bool isSelected;
   final bool isLoading;
+  final bool isUnavailable;
+  final double? width;
   final VoidCallback? onTap;
 
   const _DeliveryServiceTypeCard({
@@ -1618,88 +1642,133 @@ class _DeliveryServiceTypeCard extends StatelessWidget {
     required this.fee,
     required this.isSelected,
     this.isLoading = false,
+    this.isUnavailable = false,
+    this.width,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     const selectedGreen = Color(0xFF006A4E);
+    final isClickable = !isUnavailable && onTap != null;
+
+    final Color bgColor;
+    final Color borderColor;
+    final Color iconColor;
+    final Color titleColor;
+    final Color timeColor;
+    final Color feeColor;
+
+    if (isUnavailable) {
+      bgColor = const Color(0xFFF8FAFC);
+      borderColor = const Color(0xFFE2E8F0);
+      iconColor = const Color(0xFF94A3B8);
+      titleColor = const Color(0xFF1E293B);
+      timeColor = const Color(0xFF94A3B8);
+      feeColor = const Color(0xFF94A3B8);
+    } else if (isSelected) {
+      bgColor = selectedGreen;
+      borderColor = selectedGreen;
+      iconColor = Colors.white;
+      titleColor = Colors.white;
+      timeColor = Colors.white.withOpacity(0.9);
+      feeColor = Colors.white;
+    } else {
+      bgColor = AppColors.surface;
+      borderColor = AppColors.border;
+      iconColor = const Color(0xFF475569);
+      titleColor = AppColors.textPrimary;
+      timeColor = AppColors.textMuted;
+      feeColor = AppColors.primary;
+    }
+
+    final cardContent = Container(
+      width: width,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spaceMd,
+        vertical: AppSpacing.spaceMd,
+      ),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: AppRadius.borderMd,
+        border: Border.all(
+          color: borderColor,
+          width: isSelected ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: width != null ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 20,
+            color: iconColor,
+          ),
+          const SizedBox(width: AppSpacing.spaceSm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: titleColor,
+                  ),
+                ),
+                Text(
+                  time,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    color: timeColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.spaceXs),
+          if (isLoading)
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: isSelected ? Colors.white : AppColors.primary,
+              ),
+            )
+          else ...[
+            Text(
+              isUnavailable || fee == null
+                  ? '--'
+                  : fee == 0
+                      ? 'Free'
+                      : '${fee!.toStringAsFixed(2)} Tk',
+              style: AppTypography.bodyMedium.copyWith(
+                fontWeight: FontWeight.w700,
+                color: feeColor,
+              ),
+            ),
+            if (isSelected) ...[
+              const SizedBox(width: AppSpacing.spaceXs),
+              const Icon(Icons.check, size: 18, color: Colors.white),
+            ],
+          ],
+        ],
+      ),
+    );
+
+    if (!isClickable) {
+      return cardContent;
+    }
+
     return InkWell(
       onTap: onTap,
       borderRadius: AppRadius.borderMd,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.spaceMd,
-          vertical: AppSpacing.spaceMd,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected ? selectedGreen : AppColors.surface,
-          borderRadius: AppRadius.borderMd,
-          border: Border.all(
-            color: isSelected ? selectedGreen : AppColors.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: isSelected ? Colors.white : AppColors.primary,
-            ),
-            const SizedBox(width: AppSpacing.spaceSm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: AppTypography.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: isSelected ? Colors.white : AppColors.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    time,
-                    style: AppTypography.caption.copyWith(
-                      color: isSelected
-                          ? Colors.white.withOpacity(0.9)
-                          : AppColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isLoading)
-              SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: isSelected ? Colors.white : AppColors.primary,
-                ),
-              )
-            else ...[
-              Text(
-                fee == null
-                    ? '--'
-                    : fee == 0
-                    ? 'Free'
-                    : '${fee!.toStringAsFixed(2)} Tk',
-                style: AppTypography.bodyMedium.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? Colors.white : AppColors.primary,
-                ),
-              ),
-              if (isSelected) ...[
-                const SizedBox(width: AppSpacing.spaceXs),
-                const Icon(Icons.check, size: 18, color: Colors.white),
-              ],
-            ],
-          ],
-        ),
-      ),
+      child: cardContent,
     );
   }
 }

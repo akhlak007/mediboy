@@ -1320,7 +1320,8 @@ void main() {
       expect(find.text('Suggest Pharmacy'), findsOneWidget);
       expect(find.text('Delivery Fee'), findsOneWidget);
       expect(find.text('Standard'), findsOneWidget);
-      expect(find.text('Instant Delivery'), findsOneWidget);
+      expect(find.text('Express'), findsOneWidget);
+      expect(find.text('Instant'), findsOneWidget);
       expect(find.text('Select pharmacy'), findsWidgets);
       final pharmacyImage = tester.widget<AppImage>(
         find.byKey(const Key('suggested-pharmacy-api-image')),
@@ -1404,7 +1405,8 @@ void main() {
     await tester.tap(firstSelect);
     await tester.pump();
     expect(find.text('Selected'), findsOneWidget);
-    expect(find.text('Instant Delivery'), findsOneWidget);
+    expect(find.text('Express'), findsOneWidget);
+    expect(find.text('Instant'), findsOneWidget);
     final checkoutButtons = find.widgetWithText(ElevatedButton, 'Checkout');
     final checkoutWidgets = tester.widgetList<ElevatedButton>(checkoutButtons);
     final enabledCheckoutIndex = checkoutWidgets.toList().indexWhere(
