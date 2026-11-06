@@ -27,7 +27,7 @@ final cartPharmaciesProvider = FutureProvider.family<List<PharmacyModel>, bool>(
 
     final activeAddress = await ref.watch(addressRepositoryProvider).getActiveAddress();
     final zoneId = activeAddress?.zoneId;
-    debugPrint('[Pharmacy Flow] Active Zone ID: $zoneId (Address: ${activeAddress?.address})');
+    debugPrint('[Pharmacy Flow] Active Zone ID: $zoneId (Address: ${activeAddress?.fullAddressText})');
 
     final servicePharmacies = await ref
         .watch(homeApiPharmacyRepositoryProvider)

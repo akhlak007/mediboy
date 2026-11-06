@@ -638,9 +638,7 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
         )
         .toList(growable: false);
     if (available.isEmpty) {
-      throw const ApiException(
-        'No pharmacy has every cart item right now. Items in your cart are currently out of stock in nearby pharmacies.',
-      );
+      throw const ApiException('Items in your cart are currently out of stock in nearby pharmacies.');
     }
     return available;
   }

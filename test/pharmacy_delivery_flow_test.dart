@@ -189,3 +189,4 @@ class _FakeTokenStore implements TokenStore {
   @override
   Future<void> write(String token) async {}
 }
+
