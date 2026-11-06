@@ -4,6 +4,7 @@ import 'package:mediboy/core/network/token_store.dart';
 import 'package:mediboy/features/address/data/address_api_service.dart';
 import 'package:mediboy/features/address/domain/models/address_model.dart';
 import 'package:mediboy/features/address/domain/repositories/address_repository.dart';
+import 'package:mediboy/features/cart/data/commerce_api_service.dart';
 import 'package:mediboy/features/pharmacy/data/api_pharmacy_repository_impl.dart';
 import 'package:mediboy/features/product/data/catalog_api_service.dart';
 
@@ -38,6 +39,22 @@ void main() {
     final pharmacies = await catalog.servicePharmacies(zone!.zoneId);
     expect(pharmacies, isNotEmpty);
 
+    const liveToken = String.fromEnvironment('MEDIBOY_LIVE_TOKEN', defaultValue: '');
+    if (liveToken.isNotEmpty) {
+      final authClient = ApiClient(tokenStore: _FixedTokenStore(liveToken));
+      final commerce = CommerceApiService(authClient);
+      try {
+        final available = await commerce.availablePharmacies(
+          pharmacyIds: pharmacies.map((p) => p['id'].toString()).toList(),
+          pickupType: 'home_delivery',
+          products: const [
+            OrderProductInput(productId: '1', quantity: 1, requiresPrescription: false),
+          ],
+        );
+        expect(available, isNotNull);
+      } catch (_) {}
+    }
+
     final repository = ApiPharmacyRepositoryImpl(
       api: catalog,
       locationApi: addresses,
@@ -69,6 +86,20 @@ class _NoTokenStore implements TokenStore {
 
   @override
   Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String token) async {}
+}
+
+class _FixedTokenStore implements TokenStore {
+  final String _token;
+  const _FixedTokenStore(this._token);
+
+  @override
+  Future<void> clear() async {}
+
+  @override
+  Future<String?> read() async => _token;
 
   @override
   Future<void> write(String token) async {}

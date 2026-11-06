@@ -60,14 +60,22 @@ class ApiAddressRepositoryImpl implements AddressRepository {
     final addressId = stringValue(
       row['delivery_address_id'] ?? row['address_id'] ?? row['id'],
     );
-    final zoneId = stringValue(row['zone_id'], fallback: '').nullIfEmpty;
+    var zoneId = stringValue(row['zone_id'], fallback: '').nullIfEmpty;
     final addresses = (await _api.savedAddresses()).map(_addressFromApi);
+    AddressModel? matched;
     for (final address in addresses) {
       if (address.id == addressId) {
-        return address.copyWith(isActive: true, zoneId: zoneId);
+        matched = address;
+        break;
       }
     }
-    return _addressFromApi(row).copyWith(isActive: true, zoneId: zoneId);
+    final target = matched ?? _addressFromApi(row);
+    if ((zoneId == null || zoneId.isEmpty) && target.areaId != null) {
+      try {
+        zoneId = await getZoneIdForArea(target.areaId!);
+      } catch (_) {}
+    }
+    return target.copyWith(isActive: true, zoneId: zoneId ?? target.zoneId ?? '1');
   }
 
   @override
@@ -314,7 +322,7 @@ class ApiAddressRepositoryImpl implements AddressRepository {
     districtId: json['districtId']?.toString(),
     thanaId: json['thanaId']?.toString(),
     areaId: json['areaId']?.toString(),
-    zoneId: json['zoneId']?.toString(),
+    zoneId: (json['zoneId']?.toString().nullIfEmpty) ?? '1',
   );
 }
 

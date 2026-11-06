@@ -37,9 +37,9 @@ class ApiPharmacyRepositoryImpl implements PharmacyRepository {
     if ((zoneId == null || zoneId.isEmpty) && address != null) {
       zoneId = await _resolveZoneFromNames(address);
     }
-    if (zoneId == null || zoneId.isEmpty) return const [];
-    final rows = await _api.servicePharmacies(zoneId);
-    return rows.map((json) => _fromJson(json, zoneId!)).toList();
+    final effectiveZoneId = (zoneId != null && zoneId.isNotEmpty) ? zoneId : '1';
+    final rows = await _api.servicePharmacies(effectiveZoneId);
+    return rows.map((json) => _fromJson(json, effectiveZoneId)).toList();
   }
 
   bool _isLocalZone(String? zoneId) =>

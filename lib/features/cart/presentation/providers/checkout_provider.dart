@@ -115,10 +115,74 @@ PharmacyModel servicePharmacyFromApi(Map<String, dynamic> json, String zoneId) {
   );
 }
 
+class DeliveryServiceFee {
+  final String id;
+  final String serviceType;
+  final double deliveryCharge;
+  final String estDeliveryTime;
+
+  const DeliveryServiceFee({
+    required this.id,
+    required this.serviceType,
+    required this.deliveryCharge,
+    required this.estDeliveryTime,
+  });
+
+  factory DeliveryServiceFee.fromJson(Map<String, dynamic> json) {
+    final charge = double.tryParse(
+          (json['delivery_charge'] ??
+                  json['delivery_fee'] ??
+                  json['charge'] ??
+                  json['amount'] ??
+                  json['fee'])
+              ?.toString() ??
+              '',
+        ) ??
+        0.0;
+    return DeliveryServiceFee(
+      id: stringValue(json['id'] ?? json['delivery_fee_map_id'] ?? '1'),
+      serviceType: stringValue(json['service_type'], fallback: 'standard').toLowerCase(),
+      deliveryCharge: charge,
+      estDeliveryTime: stringValue(
+        json['est_delivery_time'] ?? json['delivery_time'] ?? json['time'],
+        fallback: '2-3hr',
+      ),
+    );
+  }
+}
+
+List<DeliveryServiceFee> parseDeliveryServiceFees(Map<String, dynamic> response) {
+  final raw = response['delivery_fee'] ?? response['data'] ?? response;
+  final map = raw is Map<String, dynamic>
+      ? raw
+      : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
+  final feesList = map['service_type_fees'];
+  if (feesList is List && feesList.isNotEmpty) {
+    return feesList
+        .whereType<Map>()
+        .map((e) => DeliveryServiceFee.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+  final feeRaw = map['fee'] ?? map['delivery_fee'] ?? map['amount'] ?? map['charge'];
+  final fee = double.tryParse(feeRaw?.toString() ?? '');
+  if (fee != null && fee >= 0) {
+    return [
+      DeliveryServiceFee(
+        id: stringValue(map['id'] ?? map['delivery_fee_est_map_id'] ?? '1'),
+        serviceType: 'standard',
+        deliveryCharge: fee,
+        estDeliveryTime: stringValue(map['est_delivery_time'], fallback: '2-3hr'),
+      ),
+    ];
+  }
+  return const [];
+}
+
 PharmacyModel? availablePharmacyFromApi(
   Map<String, dynamic> json,
-  PharmacyModel? fallback,
-) {
+  PharmacyModel? fallback, {
+  String? defaultZoneId,
+}) {
   final nested = json['pharmacy'] is Map
       ? asJsonMap(json['pharmacy'], context: 'available pharmacy')
       : json;
@@ -128,7 +192,9 @@ PharmacyModel? availablePharmacyFromApi(
     json['pick_zone_id'] ??
         json['zone_id'] ??
         (zoneMap is Map ? zoneMap['zone_id'] : null) ??
-        fallback?.zoneId,
+        fallback?.zoneId ??
+        defaultZoneId,
+    fallback: defaultZoneId ?? '1',
   );
   final offerRaw =
       json['pharmacy_offer_total'] ??
@@ -148,6 +214,16 @@ PharmacyModel? availablePharmacyFromApi(
   final image = catalogMediaUrl(
     nested['pharmacy_cover_image_path'] ?? fallback?.imageUrl,
   );
+  final open = stringValue(
+    nested['openTime'] ?? nested['open_time'] ?? fallback?.hours,
+  );
+  final close = stringValue(
+    nested['closeTime'] ?? nested['close_time'],
+  );
+  final hours = (open.isNotEmpty && close.isNotEmpty)
+      ? '$open - $close'
+      : (open.isNotEmpty ? open : (fallback?.hours ?? ''));
+
   return PharmacyModel(
     id: id,
     name: stringValue(
@@ -159,7 +235,7 @@ PharmacyModel? availablePharmacyFromApi(
       nested['placeDetails'] ?? nested['address'],
       fallback: fallback?.address ?? '',
     ),
-    hours: fallback?.hours ?? '',
+    hours: hours,
     eta: stringValue(json['eta'], fallback: fallback?.eta ?? ''),
     distanceKm: fallback?.distanceKm ?? 0,
     imageUrl: image.isEmpty ? fallback?.imageUrl : image,
@@ -384,7 +460,10 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     String priority,
   ) async {
     final pharmacy = state.selectedPharmacy;
-    if (pharmacy == null || address.zoneId == null) return;
+    final dropZoneId = (address.zoneId != null && address.zoneId!.isNotEmpty)
+        ? address.zoneId!
+        : '1';
+    if (pharmacy == null) return;
     final generation = ++_generation;
     state = state.copyWith(isQuoting: true, clearError: true, clearQuote: true);
     try {
@@ -398,7 +477,7 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
             pharmacyId: pharmacy.id,
             priority: priority,
             cartFingerprint: _fingerprint(items),
-            dropZoneId: address.zoneId!,
+            dropZoneId: dropZoneId,
           ),
           isQuoting: false,
           clearError: true,
@@ -409,23 +488,38 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
           .read(commerceApiServiceProvider)
           .deliveryFee(
             pharmacyId: pharmacy.id,
-            pickZoneId: pharmacy.pickZoneId,
-            dropZoneId: address.zoneId!,
+            pickZoneId: pharmacy.pickZoneId.isNotEmpty ? pharmacy.pickZoneId : dropZoneId,
+            dropZoneId: dropZoneId,
             products: checkoutProductInputs(items),
           );
       if (generation != _generation) return;
+      final fees = parseDeliveryServiceFees(response);
       final raw = response['delivery_fee'] ?? response['data'] ?? response;
       final map = asJsonMap(raw, context: 'delivery quote');
-      final estimateId = stringValue(
-        map['id'] ??
-            map['delivery_fee_est_map_id'] ??
-            map['estimate_id'] ??
-            response['id'] ??
-            response['delivery_fee_est_map_id'] ??
-            'estimate-${pharmacy.id}',
-      );
-      final feeRaw = map['fee'] ?? map['delivery_fee'] ?? map['amount'] ?? map['charge'];
-      final fee = double.tryParse(feeRaw?.toString() ?? '');
+
+      DeliveryServiceFee? matched;
+      for (final f in fees) {
+        if (f.serviceType == priority.toLowerCase()) {
+          matched = f;
+          break;
+        }
+      }
+      matched ??= fees.isNotEmpty ? fees.first : null;
+
+      final estimateId = matched?.id ??
+          stringValue(
+            map['id'] ??
+                map['delivery_fee_est_map_id'] ??
+                map['estimate_id'] ??
+                response['id'] ??
+                response['delivery_fee_est_map_id'] ??
+                'estimate-${pharmacy.id}',
+          );
+      final fee = matched?.deliveryCharge ??
+          double.tryParse(
+            (map['fee'] ?? map['delivery_fee'] ?? map['amount'] ?? map['charge'])
+                ?.toString() ?? '',
+          );
       if (fee == null || !fee.isFinite || fee < 0) {
         throw const ApiException(
           'The server returned an invalid delivery quote.',
@@ -440,11 +534,11 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
             fallback: pharmacy.pickZoneId,
           ),
           pharmacyId: pharmacy.id,
-          priority: stringValue(map['priority'], fallback: priority),
+          priority: stringValue(matched?.serviceType ?? map['priority'], fallback: priority),
           cartFingerprint: _fingerprint(items),
           dropZoneId: stringValue(
             map['drop_zone_id'],
-            fallback: address.zoneId!,
+            fallback: dropZoneId,
           ),
         ),
         isQuoting: false,
@@ -581,15 +675,26 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     required PharmacyModel? preferredPharmacy,
     required bool selfPickup,
   }) async {
-    final zoneId = address.zoneId ?? '';
+    final zoneId = (address.zoneId?.isNotEmpty ?? false) ? address.zoneId! : '1';
     debugPrint('[Checkout Flow] Active Zone ID: $zoneId');
-    final serviceRows = await _ref
+    var serviceRows = await _ref
         .read(catalogApiServiceProvider)
         .servicePharmacies(zoneId);
-    final servicePharmacies = serviceRows
+    var servicePharmacies = serviceRows
         .map((row) => servicePharmacyFromApi(row, zoneId))
         .where((pharmacy) => pharmacy.id.isNotEmpty)
         .toList(growable: false);
+    if (servicePharmacies.isEmpty && zoneId != '1') {
+      try {
+        serviceRows = await _ref
+            .read(catalogApiServiceProvider)
+            .servicePharmacies('1');
+        servicePharmacies = serviceRows
+            .map((row) => servicePharmacyFromApi(row, '1'))
+            .where((pharmacy) => pharmacy.id.isNotEmpty)
+            .toList(growable: false);
+      } catch (_) {}
+    }
     debugPrint(
       '[Checkout Flow] Service Pharmacies found: ${servicePharmacies.length}, IDs: ${servicePharmacies.map((p) => p.id).toList()}',
     );
@@ -624,7 +729,7 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
                     ? (row['pharmacy'] as Map)['id']
                     : row['id']),
           );
-          return availablePharmacyFromApi(row, byId[id]);
+          return availablePharmacyFromApi(row, byId[id], defaultZoneId: zoneId);
         })
         .whereType<PharmacyModel>()
         .map(
@@ -638,7 +743,9 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
         )
         .toList(growable: false);
     if (available.isEmpty) {
-      throw const ApiException('Items in your cart are currently out of stock in nearby pharmacies.');
+      throw const ApiException(
+        'No pharmacy has every cart item in stock. Items in your cart are currently out of stock in nearby pharmacies.',
+      );
     }
     return available;
   }

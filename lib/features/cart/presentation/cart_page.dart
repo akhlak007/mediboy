@@ -26,12 +26,27 @@ final cartPharmaciesProvider = FutureProvider.family<List<PharmacyModel>, bool>(
     if (cartItems.isEmpty) return const <PharmacyModel>[];
 
     final activeAddress = await ref.watch(addressRepositoryProvider).getActiveAddress();
-    final zoneId = activeAddress?.zoneId;
+    final zoneId = (activeAddress?.zoneId?.isNotEmpty ?? false)
+        ? activeAddress!.zoneId!
+        : '1';
     debugPrint('[Pharmacy Flow] Active Zone ID: $zoneId (Address: ${activeAddress?.fullAddressText})');
 
-    final servicePharmacies = await ref
+    var servicePharmacies = await ref
         .watch(homeApiPharmacyRepositoryProvider)
         .getNearestPharmacies();
+
+    if (servicePharmacies.isEmpty) {
+      try {
+        final catalog = ref.read(catalogApiServiceProvider);
+        final rows = await catalog.servicePharmacies(zoneId);
+        servicePharmacies = rows
+            .map((json) => servicePharmacyFromApi(json, zoneId))
+            .where((p) => p.id.isNotEmpty)
+            .toList();
+      } catch (e) {
+        debugPrint('[Pharmacy Flow] Fallback servicePharmacies failed: $e');
+      }
+    }
 
     debugPrint(
       '[Pharmacy Flow] Service Pharmacies found: ${servicePharmacies.length}, IDs: ${servicePharmacies.map((p) => p.id).toList()}',
@@ -69,7 +84,11 @@ final cartPharmaciesProvider = FutureProvider.family<List<PharmacyModel>, bool>(
                       (nested is Map ? nested['id'] : null) ??
                       row['id'])
                   ?.toString();
-          return availablePharmacyFromApi(row, id == null ? null : byId[id]);
+          return availablePharmacyFromApi(
+            row,
+            id == null ? null : byId[id],
+            defaultZoneId: zoneId,
+          );
         })
         .whereType<PharmacyModel>()
         .toList(growable: false);
@@ -976,6 +995,7 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
   late String _priority = widget.initialPriority;
   final PageController _pageController = PageController();
   int _currentPage = 0;
+  List<DeliveryServiceFee> _serviceTypeFees = [];
   double? _calculatedDeliveryFee;
   bool _isCalculatingDeliveryFee = false;
   String? _deliveryFeeError;
@@ -1022,22 +1042,12 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
 
     final activeAddress =
         await ref.read(addressRepositoryProvider).getActiveAddress();
-    final dropZoneId = activeAddress?.zoneId ?? '';
-    final pickZoneId = pharmacy.zoneId ?? '';
-
-    if (dropZoneId.isEmpty || pickZoneId.isEmpty) {
-      debugPrint(
-        '[API #37] Missing dropZoneId ($dropZoneId) or pickZoneId ($pickZoneId)',
-      );
-      if (mounted) {
-        setState(() {
-          _calculatedDeliveryFee = 0.0;
-          _isCalculatingDeliveryFee = false;
-          _deliveryFeeError = null;
-        });
-      }
-      return;
-    }
+    final dropZoneId = (activeAddress?.zoneId?.isNotEmpty ?? false)
+        ? activeAddress!.zoneId!
+        : '1';
+    final pickZoneId = (pharmacy.zoneId?.isNotEmpty ?? false)
+        ? pharmacy.zoneId!
+        : dropZoneId;
 
     if (mounted) {
       setState(() {
@@ -1055,15 +1065,20 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
         products: checkoutProductInputs(cartItems),
       );
 
-      final raw = response['delivery_fee'] ?? response['data'] ?? response;
-      final map = raw is Map ? raw : response;
-      final feeRaw =
-          map['fee'] ?? map['delivery_fee'] ?? map['amount'] ?? map['charge'];
-      final fee = double.tryParse(feeRaw?.toString() ?? '') ?? 0.0;
+      final fees = parseDeliveryServiceFees(response);
+      DeliveryServiceFee? selectedFee;
+      for (final f in fees) {
+        if (f.serviceType == _priority.toLowerCase()) {
+          selectedFee = f;
+          break;
+        }
+      }
+      selectedFee ??= fees.isNotEmpty ? fees.first : null;
 
       if (mounted) {
         setState(() {
-          _calculatedDeliveryFee = fee;
+          _serviceTypeFees = fees;
+          _calculatedDeliveryFee = selectedFee?.deliveryCharge ?? 0.0;
           _isCalculatingDeliveryFee = false;
           _deliveryFeeError = null;
         });
@@ -1100,14 +1115,24 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
     final pharmaciesAsync = ref.watch(
       cartPharmaciesProvider(widget.selfPickup),
     );
+    final pharmaciesList =
+        pharmaciesAsync.valueOrNull ?? const <PharmacyModel>[];
+
     PharmacyModel? selectedPharmacy;
-    for (final pharmacy
-        in pharmaciesAsync.valueOrNull ?? const <PharmacyModel>[]) {
+    for (final pharmacy in pharmaciesList) {
       if (pharmacy.id == _selectedPharmacyId) {
         selectedPharmacy = pharmacy;
         break;
       }
     }
+
+    DeliveryServiceFee? standardFee;
+    DeliveryServiceFee? expressFee;
+    for (final f in _serviceTypeFees) {
+      if (f.serviceType == 'standard') standardFee = f;
+      if (f.serviceType == 'express') expressFee = f;
+    }
+    standardFee ??= _serviceTypeFees.isNotEmpty ? _serviceTypeFees.first : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1215,40 +1240,74 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
           ],
         ),
         const SizedBox(height: AppSpacing.spaceSm),
-        _DeliveryFeeChoice(
-          title: 'Standard',
-          subtitle: selectedPharmacy == null
-              ? 'Select a pharmacy'
-              : _isCalculatingDeliveryFee
-              ? 'Calculating delivery fee...'
-              : _deliveryFeeError != null
-              ? _deliveryFeeError!
-              : widget.selfPickup
-              ? 'Self pickup'
-              : 'Calculated from your zones',
-          fee: widget.selfPickup && selectedPharmacy != null
-              ? 0
-              : _calculatedDeliveryFee,
-          selected: _priority == 'standard',
-          onTap: () {
-            setState(() => _priority = 'standard');
-            if (_selectedPharmacyId != null &&
-                _calculatedDeliveryFee == null &&
-                !_isCalculatingDeliveryFee) {
-              _calculateDeliveryFee(_selectedPharmacyId!);
-            }
-          },
-        ),
-        const SizedBox(height: AppSpacing.spaceSm),
-        _DeliveryFeeChoice(
-          title: 'Instant Delivery',
-          subtitle: selectedPharmacy == null
-              ? 'Select a pharmacy'
-              : 'Unavailable for this selection',
-          fee: null,
-          selected: false,
-          onTap: null,
-        ),
+        if (widget.selfPickup)
+          _DeliveryServiceTypeCard(
+            icon: Icons.storefront_outlined,
+            title: 'Self Pickup',
+            time: 'Pick up at store',
+            fee: 0,
+            isSelected: true,
+            isLoading: false,
+            onTap: null,
+          )
+        else ...[
+          _DeliveryServiceTypeCard(
+            icon: Icons.local_shipping_outlined,
+            title: 'Standard',
+            time: standardFee?.estDeliveryTime ?? '2-3hr',
+            fee: selectedPharmacy == null
+                ? null
+                : (standardFee?.deliveryCharge ?? _calculatedDeliveryFee),
+            isSelected: _priority == 'standard',
+            isLoading: _isCalculatingDeliveryFee,
+            onTap: () {
+              setState(() {
+                _priority = 'standard';
+                if (standardFee != null) {
+                  _calculatedDeliveryFee = standardFee.deliveryCharge;
+                }
+              });
+              if (_selectedPharmacyId != null &&
+                  standardFee == null &&
+                  !_isCalculatingDeliveryFee) {
+                _calculateDeliveryFee(_selectedPharmacyId!);
+              }
+            },
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          _DeliveryServiceTypeCard(
+            icon: Icons.bolt_outlined,
+            title: 'Instant Delivery',
+            time: expressFee?.estDeliveryTime ?? '1-2hr',
+            fee: selectedPharmacy == null
+                ? null
+                : expressFee?.deliveryCharge,
+            isSelected: _priority == 'express',
+            isLoading: _isCalculatingDeliveryFee,
+            onTap: () {
+              setState(() {
+                _priority = 'express';
+                if (expressFee != null) {
+                  _calculatedDeliveryFee = expressFee.deliveryCharge;
+                }
+              });
+              if (_selectedPharmacyId != null &&
+                  expressFee == null &&
+                  !_isCalculatingDeliveryFee) {
+                _calculateDeliveryFee(_selectedPharmacyId!);
+              }
+            },
+          ),
+        ],
+        if (_deliveryFeeError != null) ...[
+          const SizedBox(height: AppSpacing.spaceXs),
+          Text(
+            _deliveryFeeError!,
+            style: AppTypography.caption.copyWith(
+              color: AppColors.statusCancelledForeground,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.spaceLg),
         Row(
           children: [
@@ -1261,7 +1320,7 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
             const SizedBox(width: AppSpacing.spaceSm),
             Expanded(
               child: ElevatedButton(
-                onPressed: (selectedPharmacy == null || _isCalculatingDeliveryFee)
+                onPressed: selectedPharmacy == null
                     ? null
                     : () => Navigator.of(context).pop(
                         _PharmacySelection(
@@ -1273,16 +1332,7 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
                               : _calculatedDeliveryFee,
                         ),
                       ),
-                child: _isCalculatingDeliveryFee
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text('Checkout'),
+                child: const Text('Checkout'),
               ),
             ),
           ],
@@ -1307,15 +1357,14 @@ class _SuggestedPharmacyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const selectedGreen = Color(0xFF006A4E);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSm),
       decoration: BoxDecoration(
-        color: isSelected
-            ? AppColors.primaryLight
-            : AppColors.surface,
+        color: isSelected ? const Color(0xFFF0FDF4) : AppColors.surface,
         borderRadius: AppRadius.borderMd,
         border: Border.all(
-          color: isSelected ? AppColors.primary : AppColors.border,
+          color: isSelected ? selectedGreen : AppColors.border,
           width: isSelected ? 2 : 1,
         ),
       ),
@@ -1357,7 +1406,7 @@ class _SuggestedPharmacyCard extends StatelessWidget {
                             : Icons.radio_button_unchecked,
                         size: 20,
                         color: isSelected
-                            ? AppColors.primary
+                            ? selectedGreen
                             : AppColors.textMuted,
                       ),
                     ),
@@ -1400,6 +1449,7 @@ class _SuggestedPharmacyCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 2),
                     Row(
                       children: [
                         const Icon(
@@ -1410,7 +1460,9 @@ class _SuggestedPharmacyCard extends StatelessWidget {
                         const SizedBox(width: AppSpacing.spaceXs),
                         Expanded(
                           child: Text(
-                            pharmacy.address,
+                            pharmacy.address.isNotEmpty
+                                ? pharmacy.address
+                                : 'Service zone pharmacy',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.caption,
@@ -1422,7 +1474,7 @@ class _SuggestedPharmacyCard extends StatelessWidget {
                     Text(
                       pharmacy.offerTotal == null
                           ? 'Offer unavailable'
-                          : 'Total: ৳${pharmacy.offerTotal!.toStringAsFixed(2)}',
+                          : 'Total: ${pharmacy.offerTotal!.toStringAsFixed(2)} Tk',
                       style: AppTypography.bodySmall.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -1430,10 +1482,39 @@ class _SuggestedPharmacyCard extends StatelessWidget {
                     const SizedBox(height: AppSpacing.spaceXs),
                     SizedBox(
                       width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: onSelect,
-                        child: Text(isSelected ? 'Selected' : 'Select pharmacy'),
-                      ),
+                      child: isSelected
+                          ? ElevatedButton.icon(
+                              onPressed: onSelect,
+                              icon: const Icon(
+                                Icons.check_circle_outline,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              label: const Text(
+                                'Selected',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: selectedGreen,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            )
+                          : OutlinedButton(
+                              onPressed: onSelect,
+                              style: OutlinedButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: const Text('Select pharmacy'),
+                            ),
                     ),
                   ],
                 ),
@@ -1457,6 +1538,7 @@ class SuggestedPharmacyCarousel extends StatelessWidget {
   final ValueChanged<PharmacyModel> onSelect;
 
   const SuggestedPharmacyCarousel({
+    super.key,
     required this.pharmacies,
     required this.controller,
     required this.currentPage,
@@ -1469,7 +1551,7 @@ class SuggestedPharmacyCarousel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final carouselHeight = 250.0 + ((textScale - 1).clamp(0, 2) * 120);
+    final carouselHeight = 285.0 + ((textScale - 1).clamp(0, 2) * 120);
     return Column(
       children: [
         SizedBox(
@@ -1520,70 +1602,101 @@ class SuggestedPharmacyCarousel extends StatelessWidget {
   }
 }
 
-class _DeliveryFeeChoice extends StatelessWidget {
+class _DeliveryServiceTypeCard extends StatelessWidget {
+  final IconData icon;
   final String title;
-  final String subtitle;
+  final String time;
   final double? fee;
-  final bool selected;
+  final bool isSelected;
+  final bool isLoading;
   final VoidCallback? onTap;
 
-  const _DeliveryFeeChoice({
+  const _DeliveryServiceTypeCard({
+    required this.icon,
     required this.title,
-    required this.subtitle,
+    required this.time,
     required this.fee,
-    required this.selected,
-    required this.onTap,
+    required this.isSelected,
+    this.isLoading = false,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    const selectedGreen = Color(0xFF006A4E);
     return InkWell(
       onTap: onTap,
       borderRadius: AppRadius.borderMd,
       child: Container(
-        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.spaceMd,
+          vertical: AppSpacing.spaceMd,
+        ),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primaryLight : AppColors.surface,
+          color: isSelected ? selectedGreen : AppColors.surface,
           borderRadius: AppRadius.borderMd,
           border: Border.all(
-            color: selected ? AppColors.primary : AppColors.border,
+            color: isSelected ? selectedGreen : AppColors.border,
+            width: isSelected ? 1.5 : 1,
           ),
         ),
         child: Row(
           children: [
             Icon(
-              selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              color: AppColors.primary,
-              size: 20,
+              icon,
+              size: 22,
+              color: isSelected ? Colors.white : AppColors.primary,
             ),
             const SizedBox(width: AppSpacing.spaceSm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     title,
                     style: AppTypography.bodyMedium.copyWith(
                       fontWeight: FontWeight.w700,
+                      color: isSelected ? Colors.white : AppColors.textPrimary,
                     ),
                   ),
-                  Text(subtitle, style: AppTypography.caption),
+                  Text(
+                    time,
+                    style: AppTypography.caption.copyWith(
+                      color: isSelected
+                          ? Colors.white.withOpacity(0.9)
+                          : AppColors.textMuted,
+                    ),
+                  ),
                 ],
               ),
             ),
-            Text(
-              fee == null
-                  ? '--'
-                  : fee == 0
-                  ? 'Free'
-                  : '৳${fee!.toStringAsFixed(2)}',
-              style: AppTypography.bodyMedium.copyWith(
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+            if (isLoading)
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: isSelected ? Colors.white : AppColors.primary,
+                ),
+              )
+            else ...[
+              Text(
+                fee == null
+                    ? '--'
+                    : fee == 0
+                    ? 'Free'
+                    : '${fee!.toStringAsFixed(2)} Tk',
+                style: AppTypography.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? Colors.white : AppColors.primary,
+                ),
               ),
-            ),
+              if (isSelected) ...[
+                const SizedBox(width: AppSpacing.spaceXs),
+                const Icon(Icons.check, size: 18, color: Colors.white),
+              ],
+            ],
           ],
         ),
       ),
@@ -1613,7 +1726,8 @@ class _CartSummaryRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: style),
+          Expanded(child: Text(label, style: style)),
+          const SizedBox(width: AppSpacing.spaceSm),
           Text(
             value < 0 ? '- $formatted' : formatted,
             style: style.copyWith(

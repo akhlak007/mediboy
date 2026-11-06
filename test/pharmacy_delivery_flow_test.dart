@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mediboy/core/network/api_client.dart';
 import 'package:mediboy/core/network/token_store.dart';
 import 'package:mediboy/features/cart/data/commerce_api_service.dart';
+import 'package:mediboy/features/cart/presentation/providers/checkout_provider.dart';
 
 void main() {
   group('API #36 item_available_pharmacies and API #37 delivery_fee_zone_to_zone', () {
@@ -172,6 +173,61 @@ void main() {
       final products = data['order_product'] as List;
       expect(products.first['product_id'], 10);
       expect(products.first['quantity'], 2);
+    });
+
+    test('parseDeliveryServiceFees correctly extracts Standard and Express service_type_fees', () {
+      final apiResponse = {
+        'delivery_fee': {
+          'id': 1,
+          'pick_zone_id': 1,
+          'drop_zone_id': 1,
+          'service_type_fees': [
+            {
+              'id': 1,
+              'delivery_fee_map_id': 1,
+              'service_type': 'standard',
+              'delivery_charge': 59.98,
+              'est_delivery_time': '2-3hr',
+            },
+            {
+              'id': 2,
+              'delivery_fee_map_id': 1,
+              'service_type': 'express',
+              'delivery_charge': 69.98,
+              'est_delivery_time': '1-2hr',
+            },
+          ],
+        },
+      };
+
+      final fees = parseDeliveryServiceFees(apiResponse);
+      expect(fees, hasLength(2));
+
+      final standard = fees.firstWhere((f) => f.serviceType == 'standard');
+      expect(standard.id, '1');
+      expect(standard.deliveryCharge, 59.98);
+      expect(standard.estDeliveryTime, '2-3hr');
+
+      final express = fees.firstWhere((f) => f.serviceType == 'express');
+      expect(express.id, '2');
+      expect(express.deliveryCharge, 69.98);
+      expect(express.estDeliveryTime, '1-2hr');
+    });
+
+    test('parseDeliveryServiceFees falls back safely to flat fee when service_type_fees is not present', () {
+      final legacyResponse = {
+        'delivery_fee': {
+          'id': 88,
+          'fee': 40.0,
+          'pick_zone_id': 1,
+          'drop_zone_id': 1,
+        },
+      };
+
+      final fees = parseDeliveryServiceFees(legacyResponse);
+      expect(fees, hasLength(1));
+      expect(fees.first.serviceType, 'standard');
+      expect(fees.first.deliveryCharge, 40.0);
     });
   });
 }
