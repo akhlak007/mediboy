@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/network/api_config.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/network/json_utils.dart';
 import '../../../../core/providers/repository_providers.dart';
@@ -15,21 +16,62 @@ final prescriptionStorageDirectoryProvider = Provider<Future<Directory>>(
   (ref) => getApplicationSupportDirectory(),
 );
 
+String prescriptionMediaUrl(Object? raw) {
+  final value = raw?.toString().trim() ?? '';
+  if (value.isEmpty || value.startsWith('assets/')) return value;
+  final parsed = Uri.tryParse(value);
+  if (parsed != null && parsed.hasScheme) return value;
+
+  final apiUri = Uri.parse(ApiConfig.baseUrl);
+  final origin = Uri(
+    scheme: apiUri.scheme,
+    host: apiUri.host,
+    port: apiUri.hasPort ? apiUri.port : null,
+  );
+
+  String path = value.startsWith('/') ? value.substring(1) : value;
+  if (!path.startsWith('storage/') &&
+      !path.startsWith('uploads/') &&
+      !path.startsWith('prescriptions/')) {
+    path = 'storage/prescriptions/$path';
+  } else if (path.startsWith('prescriptions/')) {
+    path = 'storage/$path';
+  }
+  return origin.resolve('/$path').toString();
+}
+
 class PrescriptionRecord {
   final String id;
   final String fileName;
   final String? fileUrl;
+  final String? localPath;
 
   const PrescriptionRecord({
     required this.id,
     required this.fileName,
     this.fileUrl,
+    this.localPath,
   });
 
-  factory PrescriptionRecord.fromJson(Map<String, dynamic> json) {
+  String? get displayImageUrl {
+    if (localPath != null && localPath!.trim().isNotEmpty) {
+      final file = File(localPath!.trim());
+      if (file.existsSync()) return file.path;
+    }
+    return fileUrl;
+  }
+
+  factory PrescriptionRecord.fromJson(
+    Map<String, dynamic> json, {
+    String? localPath,
+  }) {
     final rawMedia = _prescriptionMediaValue(json);
     final rawUrl = rawMedia?.toString().trim();
-    final url = json['is_local'] == true ? rawUrl : catalogMediaUrl(rawUrl);
+    final url = json['is_local'] == true
+        ? rawUrl
+        : (rawUrl == null || rawUrl.isEmpty
+            ? null
+            : prescriptionMediaUrl(rawUrl));
     final explicitName =
         json['file_name'] ??
         json['fileName'] ??
@@ -45,6 +87,7 @@ class PrescriptionRecord {
       ),
       fileName: name == null || name.isEmpty ? 'Prescription' : name,
       fileUrl: url,
+      localPath: localPath ?? (json['local_path'] as String?),
     );
   }
 
@@ -130,7 +173,8 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
         final rows = await _ref
             .read(prescriptionApiServiceProvider)
             .prescriptions();
-        final records = rows.map(PrescriptionRecord.fromJson).toList();
+        final rawRecords = rows.map(PrescriptionRecord.fromJson).toList();
+        final records = _mergeRecords(state.items, rawRecords);
         _replaceRecords(records, selectedValues: state.selectedValues.toSet());
         return;
       }
@@ -341,11 +385,12 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
       final api = _ref.read(prescriptionApiServiceProvider);
       final existingIds = state.items.map((item) => item.id).toSet();
       final existingValues = state.items.map((item) => item.selectionValue).toSet();
+      final localPath = validPaths.isNotEmpty ? validPaths.first : null;
 
       final response = select
           ? await api.uploadAndSelect(validPaths)
           : await api.upload(validPaths);
-      final uploaded = _recordsFromResponse(response);
+      final uploaded = _recordsFromResponse(response, localPath: localPath);
       final uploadedValues = uploaded
           .map((item) => item.selectionValue)
           .where((value) => value.isNotEmpty)
@@ -356,7 +401,24 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
       var records = _mergeRecords(state.items, uploaded);
       try {
         final rows = await api.prescriptions();
-        final refreshed = rows.map(PrescriptionRecord.fromJson).toList();
+        final refreshed = rows.map((json) {
+          final rec = PrescriptionRecord.fromJson(json);
+          final matchesLocal = localPath != null &&
+              (uploadedValues.contains(rec.selectionValue) ||
+                  requestedNames.contains(rec.fileName.trim().toLowerCase()) ||
+                  (rec.fileUrl != null &&
+                      requestedNames.any(
+                        (name) => rec.fileUrl!.toLowerCase().contains(name),
+                      )));
+          return matchesLocal
+              ? PrescriptionRecord(
+                  id: rec.id,
+                  fileName: rec.fileName,
+                  fileUrl: rec.fileUrl,
+                  localPath: localPath,
+                )
+              : rec;
+        }).toList();
         if (select && uploadedValues.isEmpty) {
           // 1. Try matching by requested original filename
           uploadedValues.addAll(
@@ -423,7 +485,10 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
     }
   }
 
-  List<PrescriptionRecord> _recordsFromResponse(Map<String, dynamic> response) {
+  List<PrescriptionRecord> _recordsFromResponse(
+    Map<String, dynamic> response, {
+    String? localPath,
+  }) {
     Object? raw = unwrapData(response);
     if (raw is Map) {
       raw = raw['prescriptions'] ?? raw['items'] ?? raw['prescription'] ?? raw;
@@ -433,7 +498,10 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
         .where((item) => item != null)
         .map((item) {
           if (item is Map) {
-            final record = PrescriptionRecord.fromJson(asJsonMap(item));
+            final record = PrescriptionRecord.fromJson(
+              asJsonMap(item),
+              localPath: localPath,
+            );
             return record.id.isEmpty &&
                     (record.fileUrl == null || record.fileUrl!.isEmpty)
                 ? null
@@ -444,7 +512,8 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
           return PrescriptionRecord(
             id: value,
             fileName: value.split(RegExp(r'[/\\]')).last,
-            fileUrl: catalogMediaUrl(value),
+            fileUrl: prescriptionMediaUrl(value),
+            localPath: localPath,
           );
         })
         .whereType<PrescriptionRecord>()
@@ -457,8 +526,20 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
   ) {
     final records = <String, PrescriptionRecord>{};
     for (final item in [...current, ...incoming]) {
-      final key = item.id.isNotEmpty ? item.id : item.selectionValue;
-      records[key] = item;
+      final key = item.selectionValue.isNotEmpty ? item.selectionValue : item.id;
+      final existing = records[key];
+      if (existing != null) {
+        records[key] = PrescriptionRecord(
+          id: item.id.isNotEmpty ? item.id : existing.id,
+          fileName: item.fileName != 'Prescription'
+              ? item.fileName
+              : existing.fileName,
+          fileUrl: item.fileUrl ?? existing.fileUrl,
+          localPath: existing.localPath ?? item.localPath,
+        );
+      } else {
+        records[key] = item;
+      }
     }
     return records.values.toList();
   }

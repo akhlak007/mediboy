@@ -775,7 +775,7 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
           itemBuilder: (context, index) {
             final item = state.items[index];
             final selected = state.selectedIds.contains(item.id);
-            final source = item.fileUrl ?? item.fileName;
+            final source = item.displayImageUrl ?? item.fileUrl ?? item.fileName;
             final isPdf = source
                 .toLowerCase()
                 .split('?')
@@ -805,7 +805,7 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
                           )
                         : AppImage(
                             key: Key('existing-prescription-image-${item.id}'),
-                            imageUrl: item.fileUrl,
+                            imageUrl: item.displayImageUrl,
                             width: double.infinity,
                             height: double.infinity,
                             fit: BoxFit.contain,

@@ -19,6 +19,17 @@ void main() {
       record.fileUrl,
       'https://beta-api.mediboy.org/storage/prescriptions/doctor-rx.jpg',
     );
+
+    final bareRecord = PrescriptionRecord.fromJson(const {
+      'id': 92,
+      'prescription': '877_1793032797.png',
+    });
+    expect(bareRecord.id, '92');
+    expect(bareRecord.fileName, '877_1793032797.png');
+    expect(
+      bareRecord.fileUrl,
+      'https://beta-api.mediboy.org/storage/prescriptions/877_1793032797.png',
+    );
   });
 
   test(
