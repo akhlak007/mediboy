@@ -17,7 +17,13 @@ class PrescriptionApiService {
   Future<List<Map<String, dynamic>>> prescriptions() async {
     final response = await _client.get('/prescription');
     Object? raw = unwrapData(response.data);
-    if (raw is Map) raw = raw['prescriptions'] ?? raw['items'];
+    if (raw is Map) {
+      raw = raw['prescriptions'] ??
+          raw['items'] ??
+          raw['data'] ??
+          raw['rows'] ??
+          raw['list'];
+    }
     return asJsonList(
       raw,
       context: 'prescriptions',
@@ -31,16 +37,23 @@ class PrescriptionApiService {
   }
 
   Future<Map<String, dynamic>> uploadAndSelect(List<String> filePaths) async {
+    // 1. Always store the prescription in the user's permanent records via API /prescription
+    Map<String, dynamic> storeResult = const {};
+    try {
+      storeResult = await upload(filePaths);
+    } catch (_) {}
+
+    // 2. Also notify /uploadselectprescription if endpoint exists
     try {
       final form = await _formData(filePaths);
       final response = await _client.post(
         '/uploadselectprescription',
         data: form,
       );
-      return asJsonMap(response.data, context: 'prescription upload');
+      final selectResult = asJsonMap(response.data, context: 'prescription upload');
+      return selectResult.isNotEmpty ? selectResult : storeResult;
     } catch (_) {
-      // If /uploadselectprescription fails, fall back to standard /prescription upload
-      return upload(filePaths);
+      return storeResult.isNotEmpty ? storeResult : upload(filePaths);
     }
   }
 

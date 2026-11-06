@@ -658,6 +658,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   }
 
   Future<void> _showExistingPrescriptionSelector() async {
+    // Refresh latest saved prescriptions from server
+    ref.read(prescriptionProvider.notifier).load();
     await AppModalSheet.show<void>(
       context: context,
       title: 'Select Prescription',
@@ -693,15 +695,26 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
     if (state.items.isEmpty) {
       return Column(
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: state.isBusy ? null : onUpload,
-              icon: const Icon(Icons.upload_file_rounded),
-              label: Text(
-                state.isBusy ? 'Uploading...' : 'Upload New Prescription',
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: state.isBusy ? null : onUpload,
+                  icon: const Icon(Icons.upload_file_rounded),
+                  label: Text(
+                    state.isBusy ? 'Uploading...' : 'Upload New Prescription',
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.spaceSm),
+              IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: state.isLoading
+                    ? null
+                    : () => ref.read(prescriptionProvider.notifier).load(),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.spaceLg),
           const Icon(
@@ -721,18 +734,32 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OutlinedButton.icon(
-          onPressed: state.isBusy ? null : onUpload,
-          icon: state.isBusy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.upload_file_rounded),
-          label: Text(
-            state.isBusy ? 'Uploading...' : 'Upload New Prescription',
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: state.isBusy ? null : onUpload,
+                icon: state.isBusy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.upload_file_rounded),
+                label: Text(
+                  state.isBusy ? 'Uploading...' : 'Upload New Prescription',
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.spaceSm),
+            IconButton(
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: state.isLoading
+                  ? null
+                  : () => ref.read(prescriptionProvider.notifier).load(),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.spaceMd),
         GridView.builder(

@@ -596,6 +596,13 @@ Object? _prescriptionMediaValue(Map<String, dynamic> json) {
     'prescription',
     'media',
     'attachment',
+    'files',
+    'filename',
+    'fileName',
+    'file_name',
+    'prescription_name',
+    'prescriptionName',
+    'document',
   ];
   for (final key in keys) {
     final value = _unwrapPrescriptionMedia(json[key]);
