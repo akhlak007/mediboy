@@ -359,17 +359,66 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
     }
   }
 
+  void clearSelection() {
+    _ensureLocalOwner();
+    state = state.copyWith(
+      selectedIds: const {},
+      selectedUploadValues: const {},
+    );
+  }
+
+  void deselect(String valueOrId) {
+    _ensureLocalOwner();
+    final selected = {...state.selectedIds};
+    final uploaded = {...state.selectedUploadValues};
+
+    final matchedItem = state.items.cast<PrescriptionRecord?>().firstWhere(
+      (item) => item?.id == valueOrId || item?.selectionValue == valueOrId,
+      orElse: () => null,
+    );
+
+    final targetId = matchedItem?.id ?? valueOrId;
+    final targetValue = matchedItem?.selectionValue ?? valueOrId;
+
+    selected.remove(targetId);
+    selected.remove(targetValue);
+    uploaded.remove(targetValue);
+    uploaded.remove(targetId);
+
+    state = state.copyWith(
+      selectedIds: selected,
+      selectedUploadValues: uploaded,
+    );
+  }
+
   void toggle(String id) {
     _ensureLocalOwner();
     final selected = {...state.selectedIds};
     final uploaded = {...state.selectedUploadValues};
-    if (selected.contains(id)) {
-      selected.remove(id);
-      for (final item in state.items) {
-        if (item.id == id) uploaded.remove(item.selectionValue);
-      }
+
+    final matchedItem = state.items.cast<PrescriptionRecord?>().firstWhere(
+      (item) => item?.id == id || item?.selectionValue == id,
+      orElse: () => null,
+    );
+
+    final targetId = matchedItem?.id ?? id;
+    final targetValue = matchedItem?.selectionValue ?? id;
+
+    final isSelected = selected.contains(targetId) ||
+        selected.contains(targetValue) ||
+        uploaded.contains(targetValue) ||
+        uploaded.contains(targetId);
+
+    if (isSelected) {
+      selected.remove(targetId);
+      selected.remove(targetValue);
+      uploaded.remove(targetValue);
+      uploaded.remove(targetId);
     } else {
-      selected.add(id);
+      selected.add(targetId);
+      if (targetValue.isNotEmpty && targetValue != targetId) {
+        uploaded.add(targetValue);
+      }
     }
     state = state.copyWith(
       selectedIds: selected,
@@ -398,7 +447,7 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
       final requestedNames = validPaths
           .map((path) => path.split(RegExp(r'[/\\]')).last.toLowerCase())
           .toSet();
-      var records = _mergeRecords(state.items, uploaded);
+      var records = _mergeRecords(uploaded, state.items);
       try {
         final rows = await api.prescriptions();
         final refreshed = rows.map((json) {

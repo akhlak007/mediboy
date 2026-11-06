@@ -2048,6 +2048,9 @@ class _SelectedPrescriptionNotifier extends PrescriptionNotifier {
 
   @override
   Future<void> load() async {}
+
+  @override
+  void clearSelection() {}
 }
 
 class _SeededAddressNotifier extends ActiveAddressNotifier {

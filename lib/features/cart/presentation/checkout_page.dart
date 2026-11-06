@@ -39,6 +39,17 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String? _initializedAddressId;
 
   @override
+  void initState() {
+    super.initState();
+    // Do NOT auto-select any prescription by default when the user enters the checkout screen.
+    // The prescription selection state must initialize as empty/unselected (prescriptions: []).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(prescriptionProvider.notifier).clearSelection();
+    });
+  }
+
+  @override
   void dispose() {
     _walletController.dispose();
     super.dispose();
@@ -288,6 +299,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         const SizedBox(height: AppSpacing.spaceMd),
                         _SelectedPrescriptionFiles(
                           values: prescriptions.selectedValues,
+                          onRemove: (value) => ref
+                              .read(prescriptionProvider.notifier)
+                              .deselect(value),
                         ),
                       ],
                       const SizedBox(height: AppSpacing.spaceMd),
@@ -774,87 +788,120 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
           ),
           itemBuilder: (context, index) {
             final item = state.items[index];
-            final selected = state.selectedIds.contains(item.id);
+            final selected = state.selectedIds.contains(item.id) ||
+                state.selectedUploadValues.contains(item.selectionValue);
             final source = item.displayImageUrl ?? item.fileUrl ?? item.fileName;
             final isPdf = source
                 .toLowerCase()
                 .split('?')
                 .first
                 .endsWith('.pdf');
-            return Container(
-              key: Key('existing-prescription-card-${item.id}'),
-              padding: const EdgeInsets.all(AppSpacing.spaceSm),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
+            return Material(
+              color: AppColors.surface,
+              borderRadius: AppRadius.borderMd,
+              child: InkWell(
                 borderRadius: AppRadius.borderMd,
-                border: Border.all(
-                  color: selected ? AppColors.primary : AppColors.border,
-                  width: selected ? 2 : 1,
-                ),
-              ),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: isPdf
-                        ? const Center(
-                            child: Icon(
-                              Icons.picture_as_pdf_rounded,
-                              size: 56,
-                              color: AppColors.statusCancelledForeground,
-                            ),
-                          )
-                        : AppImage(
-                            key: Key('existing-prescription-image-${item.id}'),
-                            imageUrl: item.displayImageUrl,
-                            width: double.infinity,
-                            height: double.infinity,
-                            fit: BoxFit.contain,
-                            fallbackIcon: Icons.description_outlined,
-                            useDefaultFallbackAsset: false,
-                            borderRadius: AppRadius.borderSm,
-                          ),
-                  ),
-                  const SizedBox(height: AppSpacing.spaceXs),
-                  Text(
-                    item.fileName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption,
-                  ),
-                  const SizedBox(height: AppSpacing.spaceSm),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: state.isBusy
-                          ? null
-                          : () {
-                              ref
-                                  .read(prescriptionProvider.notifier)
-                                  .toggle(item.id);
-                              if (!selected) Navigator.of(context).pop();
-                            },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.spaceSm,
-                        ),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.check_rounded, size: 18),
-                            const SizedBox(width: AppSpacing.spaceXs),
-                            Text(selected ? 'Selected' : 'Select'),
-                          ],
-                        ),
-                      ),
+                onTap: state.isBusy
+                    ? null
+                    : () => ref
+                        .read(prescriptionProvider.notifier)
+                        .toggle(item.id),
+                child: Container(
+                  key: Key('existing-prescription-card-${item.id}'),
+                  padding: const EdgeInsets.all(AppSpacing.spaceSm),
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadius.borderMd,
+                    border: Border.all(
+                      color: selected ? AppColors.primary : AppColors.border,
+                      width: selected ? 2 : 1,
                     ),
                   ),
-                ],
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: isPdf
+                            ? const Center(
+                                child: Icon(
+                                  Icons.picture_as_pdf_rounded,
+                                  size: 56,
+                                  color: AppColors.statusCancelledForeground,
+                                ),
+                              )
+                            : AppImage(
+                                key: Key('existing-prescription-image-${item.id}'),
+                                imageUrl: item.displayImageUrl,
+                                width: double.infinity,
+                                height: double.infinity,
+                                fit: BoxFit.contain,
+                                fallbackIcon: Icons.description_outlined,
+                                useDefaultFallbackAsset: false,
+                                borderRadius: AppRadius.borderSm,
+                              ),
+                      ),
+                      const SizedBox(height: AppSpacing.spaceXs),
+                      Text(
+                        item.fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption,
+                      ),
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: state.isBusy
+                              ? null
+                              : () => ref
+                                  .read(prescriptionProvider.notifier)
+                                  .toggle(item.id),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: selected
+                                ? AppColors.primary
+                                : AppColors.surface,
+                            foregroundColor: selected
+                                ? AppColors.surface
+                                : AppColors.primary,
+                            elevation: selected ? 1 : 0,
+                            side: BorderSide(
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.border,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.spaceSm,
+                            ),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  selected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.add_circle_outline_rounded,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: AppSpacing.spaceXs),
+                                Text(selected ? 'Selected' : 'Select'),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             );
           },
+        ),
+        const SizedBox(height: AppSpacing.spaceMd),
+        AppButton(
+          label: state.selectedValues.isEmpty
+              ? 'Close'
+              : 'Done (${state.selectionCount} Selected)',
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ],
     );
@@ -924,8 +971,12 @@ class _SelectedPharmacyDetails extends StatelessWidget {
 
 class _SelectedPrescriptionFiles extends StatelessWidget {
   final List<String> values;
+  final ValueChanged<String>? onRemove;
 
-  const _SelectedPrescriptionFiles({required this.values});
+  const _SelectedPrescriptionFiles({
+    required this.values,
+    this.onRemove,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -934,7 +985,10 @@ class _SelectedPrescriptionFiles extends StatelessWidget {
           .map(
             (value) => Container(
               margin: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
-              padding: const EdgeInsets.all(AppSpacing.spaceSm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.spaceSm,
+                vertical: AppSpacing.spaceXs,
+              ),
               decoration: const BoxDecoration(
                 color: AppColors.statusDeliveredBg,
                 borderRadius: AppRadius.borderSm,
@@ -963,6 +1017,19 @@ class _SelectedPrescriptionFiles extends StatelessWidget {
                     color: AppColors.statusDeliveredForeground,
                     size: 20,
                   ),
+                  if (onRemove != null) ...[
+                    const SizedBox(width: AppSpacing.spaceXs),
+                    IconButton(
+                      key: Key('remove-prescription-$value'),
+                      tooltip: 'Remove',
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.statusCancelledForeground,
+                        size: 20,
+                      ),
+                      onPressed: () => onRemove!(value),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -107,6 +107,42 @@ void main() {
       );
     },
   );
+
+  test('clearSelection, deselect, and toggle manage prescription state', () async {
+    final service = _FakePrescriptionApiService();
+    final container = ProviderContainer(
+      overrides: [
+        liveApiEnabledProvider.overrideWithValue(true),
+        prescriptionApiServiceProvider.overrideWithValue(service),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // Initial load
+    await container.read(prescriptionProvider.notifier).load();
+    expect(container.read(prescriptionProvider).items.length, 1);
+    expect(container.read(prescriptionProvider).selectedValues, isEmpty);
+
+    // Toggle on
+    container.read(prescriptionProvider.notifier).toggle('rx-22');
+    expect(container.read(prescriptionProvider).selectedValues, ['doctor-rx.jpg']);
+
+    // Toggle off
+    container.read(prescriptionProvider.notifier).toggle('rx-22');
+    expect(container.read(prescriptionProvider).selectedValues, isEmpty);
+
+    // Select again then deselect by filename
+    container.read(prescriptionProvider.notifier).toggle('rx-22');
+    expect(container.read(prescriptionProvider).selectedValues, ['doctor-rx.jpg']);
+    container.read(prescriptionProvider.notifier).deselect('doctor-rx.jpg');
+    expect(container.read(prescriptionProvider).selectedValues, isEmpty);
+
+    // Select again then clearSelection
+    container.read(prescriptionProvider.notifier).toggle('rx-22');
+    expect(container.read(prescriptionProvider).selectedValues, ['doctor-rx.jpg']);
+    container.read(prescriptionProvider.notifier).clearSelection();
+    expect(container.read(prescriptionProvider).selectedValues, isEmpty);
+  });
 }
 
 class _FakePrescriptionApiService extends PrescriptionApiService {

@@ -10,6 +10,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../address/presentation/delivery_addresses_sheet.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
+import '../../prescriptions/presentation/providers/prescription_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/checkout_provider.dart';
 import '../../../app/router/route_names.dart';
@@ -322,6 +323,7 @@ class _CartPageState extends ConsumerState<CartPage> {
     final pharmacyId = _selectedPharmacyId;
     final pharmacy = _selectedPharmacy;
     if (pharmacyId == null || pharmacy == null) return;
+    ref.read(prescriptionProvider.notifier).clearSelection();
     ref.read(cartCheckoutDraftProvider.notifier).state = CartCheckoutDraft(
       pharmacyId: pharmacyId,
       pharmacy: pharmacy,
