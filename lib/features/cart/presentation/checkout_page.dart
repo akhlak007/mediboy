@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../app/router/route_names.dart';
 import '../../../core/network/json_utils.dart';
@@ -587,34 +590,70 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
-  Future<void> _pickAndUploadPrescription() async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
-    );
-    if (result == null || !mounted) return;
-    final paths = result.files
-        .map((file) => file.path)
-        .whereType<String>()
-        .toList();
-    if (paths.length != result.files.length) {
-      _showError('One or more selected files could not be read.');
-      return;
+  Future<bool> _pickAndUploadPrescription() async {
+    FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+        withData: true,
+      );
+    } catch (e) {
+      debugPrint('[Checkout] Custom file picker exception: $e, trying any');
+      try {
+        result = await FilePicker.platform.pickFiles(
+          allowMultiple: true,
+          type: FileType.any,
+          withData: true,
+        );
+      } catch (e2) {
+        debugPrint('[Checkout] Any file picker exception: $e2');
+        result = null;
+      }
     }
+    if (result == null || result.files.isEmpty || !mounted) return false;
+
+    const allowedExtensions = {'jpg', 'jpeg', 'png', 'pdf'};
+    final tempDir = await getTemporaryDirectory();
+    final paths = <String>[];
+
+    for (final file in result.files) {
+      final ext = (file.extension ?? file.name.split('.').last).toLowerCase();
+      if (!allowedExtensions.contains(ext)) {
+        _showError('Prescription files must be JPG, JPEG, PNG, or PDF.');
+        return false;
+      }
+      if (file.path != null && file.path!.isNotEmpty && await File(file.path!).exists()) {
+        paths.add(file.path!);
+      } else if (file.bytes != null) {
+        final sanitized = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+        final tempFile = File('${tempDir.path}/rx_${DateTime.now().microsecondsSinceEpoch}_$sanitized');
+        await tempFile.writeAsBytes(file.bytes!);
+        paths.add(tempFile.path);
+      }
+    }
+
+    if (paths.isEmpty) {
+      _showError('One or more selected files could not be read.');
+      return false;
+    }
+
     final uploaded = await ref
         .read(prescriptionProvider.notifier)
         .upload(paths, select: true);
-    if (!mounted) return;
+    if (!mounted) return false;
     if (uploaded) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Prescription uploaded and selected.')),
       );
+      return true;
     } else {
       _showError(
         ref.read(prescriptionProvider).error ??
             'Unable to upload the prescription.',
       );
+      return false;
     }
   }
 
@@ -623,7 +662,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       context: context,
       title: 'Select Prescription',
       child: _ExistingPrescriptionSelector(
-        onUpload: _pickAndUploadPrescription,
+        onUpload: () async {
+          final success = await _pickAndUploadPrescription();
+          if (success && mounted && Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          }
+        },
       ),
     );
   }

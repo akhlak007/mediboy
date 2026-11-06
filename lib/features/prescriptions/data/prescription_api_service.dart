@@ -31,12 +31,17 @@ class PrescriptionApiService {
   }
 
   Future<Map<String, dynamic>> uploadAndSelect(List<String> filePaths) async {
-    final form = await _formData(filePaths);
-    final response = await _client.post(
-      '/uploadselectprescription',
-      data: form,
-    );
-    return asJsonMap(response.data, context: 'prescription upload');
+    try {
+      final form = await _formData(filePaths);
+      final response = await _client.post(
+        '/uploadselectprescription',
+        data: form,
+      );
+      return asJsonMap(response.data, context: 'prescription upload');
+    } catch (_) {
+      // If /uploadselectprescription fails, fall back to standard /prescription upload
+      return upload(filePaths);
+    }
   }
 
   Future<void> deletePrescription(String id) async {

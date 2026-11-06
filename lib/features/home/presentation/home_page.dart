@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/router/route_names.dart';
 import '../../../core/providers/repository_providers.dart';
@@ -13,7 +14,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/app_bar/mediboy_header.dart';
-import '../../../core/widgets/app_modal_sheet.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../address/presentation/delivery_addresses_sheet.dart';
 import '../../address/presentation/providers/address_provider.dart';
@@ -146,19 +146,29 @@ class _QuickActions extends StatelessWidget {
         'assets/icons/messenger.svg',
         'Query Support',
         'Chat order',
-        RouteNames.support,
+        () => _openExternalLink(
+          context,
+          Uri.parse(
+            'https://www.facebook.com/people/Mediboy/61568896701991/?rdid=Zizpb0knpjW5eh1Q&share_url=https%3A%2F%2Fwww.facebook.com%2Fshare%2F1CemAFPuc5%2F',
+          ),
+        ),
       ),
       (
         'assets/icons/whatsapp.svg',
         'Order Support',
         'Instant order',
-        RouteNames.support,
+        () => _openExternalLink(
+          context,
+          Uri.parse(
+            'https://api.whatsapp.com/send/?phone=8801616815056&text&type=phone_number&app_absent=0',
+          ),
+        ),
       ),
       (
         'assets/icons/prescription.svg',
         'Prescription',
         'Upload Rx',
-        RouteNames.prescriptions,
+        () => context.pushNamed(RouteNames.prescriptions),
       ),
     ];
     return Container(
@@ -178,7 +188,7 @@ class _QuickActions extends StatelessWidget {
                 .map(
                   (action) => Expanded(
                     child: InkWell(
-                      onTap: () => context.pushNamed(action.$4),
+                      onTap: action.$4,
                       borderRadius: AppRadius.borderMd,
                       child: Column(
                         children: [
@@ -211,6 +221,18 @@ class _QuickActions extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _openExternalLink(BuildContext context, Uri uri) async {
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (opened || !context.mounted) return;
+    } catch (_) {
+      if (!context.mounted) return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Unable to open this support link.')),
     );
   }
 }
@@ -386,10 +408,40 @@ class _HowToBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => AppModalSheet.show<void>(
+      onTap: () => showDialog<void>(
         context: context,
-        title: 'How to use Mediboy',
-        child: const _HowToOrderDialog(),
+        builder: (dialogContext) => Dialog(
+          insetPadding: const EdgeInsets.all(AppSpacing.spaceLg),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.borderLg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.spaceLg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'How to use Mediboy',
+                          style: AppTypography.h3,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.spaceMd),
+                  const _HowToOrderDialog(),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.spaceLg),
@@ -701,15 +753,7 @@ class _ProductSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text(section.title, style: AppTypography.h3)),
-            TextButton(
-              onPressed: () => context.pushNamed(RouteNames.search),
-              child: const Text('See all'),
-            ),
-          ],
-        ),
+        Text(section.title, style: AppTypography.h3),
         const SizedBox(height: AppSpacing.spaceSm),
         SizedBox(
           height: height.toDouble(),

@@ -339,6 +339,9 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
   }) async {
     try {
       final api = _ref.read(prescriptionApiServiceProvider);
+      final existingIds = state.items.map((item) => item.id).toSet();
+      final existingValues = state.items.map((item) => item.selectionValue).toSet();
+
       final response = select
           ? await api.uploadAndSelect(validPaths)
           : await api.upload(validPaths);
@@ -355,6 +358,7 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
         final rows = await api.prescriptions();
         final refreshed = rows.map(PrescriptionRecord.fromJson).toList();
         if (select && uploadedValues.isEmpty) {
+          // 1. Try matching by requested original filename
           uploadedValues.addAll(
             refreshed
                 .where(
@@ -365,17 +369,45 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
                 .map((item) => item.selectionValue)
                 .where((value) => value.isNotEmpty),
           );
+
+          // 2. If filenames don't match (server renamed the files), pick the new records
+          if (uploadedValues.isEmpty) {
+            final newRecords = refreshed
+                .where(
+                  (item) =>
+                      !existingIds.contains(item.id) &&
+                      !existingValues.contains(item.selectionValue),
+                )
+                .toList();
+            if (newRecords.isNotEmpty) {
+              uploadedValues.addAll(
+                newRecords
+                    .map((item) => item.selectionValue)
+                    .where((value) => value.isNotEmpty),
+              );
+            }
+          }
+
+          // 3. If still empty, fall back to the most recent record
+          if (uploadedValues.isEmpty && refreshed.isNotEmpty) {
+            uploadedValues.add(refreshed.first.selectionValue);
+          }
         }
         records = _mergeRecords(records, refreshed);
       } catch (_) {
         // An isolated API experiment should retain a successful upload even
         // if its follow-up refresh is unavailable.
       }
+
+      if (select && uploadedValues.isEmpty && records.isNotEmpty) {
+        uploadedValues.add(records.first.selectionValue);
+      }
+
       final selectedValues = {
         ...state.selectedValues.where((value) => value.isNotEmpty),
         if (select) ...uploadedValues,
       };
-      if (select && uploadedValues.isEmpty) {
+      if (select && uploadedValues.isEmpty && records.isEmpty) {
         state = state.copyWith(
           items: records,
           isBusy: false,
