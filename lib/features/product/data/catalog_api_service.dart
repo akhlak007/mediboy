@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/json_utils.dart';
 
 String catalogMediaUrl(Object? raw) {
@@ -111,9 +112,34 @@ class CatalogApiService {
 
   Future<Map<String, dynamic>?> productDetails(String productId) async {
     final response = await _client.get('/user/product_details/$productId');
-    final raw = unwrapData(response.data);
+    final data = response.data;
+    if (data is Map && data['success'] == false) {
+      throw ApiException(
+        stringValue(data['message'], fallback: 'Failed to load product details.'),
+      );
+    }
+    Object? raw = unwrapData(data);
     if (raw == null) return null;
-    return asJsonMap(raw, context: 'product details');
+    if (raw is Map) {
+      if (raw['product'] is Map) {
+        raw = raw['product'];
+      } else if (raw['product_details'] is Map) {
+        raw = raw['product_details'];
+      } else if (raw['details'] is Map) {
+        raw = raw['details'];
+      } else if (raw['item'] is Map) {
+        raw = raw['item'];
+      } else if (raw['data'] is Map) {
+        raw = raw['data'];
+      }
+    }
+    final map = asJsonMap(raw, context: 'product details');
+    if (stringValue(map['id']).isEmpty &&
+        stringValue(map['productName']).isEmpty &&
+        stringValue(map['name']).isEmpty) {
+      return null;
+    }
+    return map;
   }
 
   Future<List<Map<String, dynamic>>> servicePharmacies(String zoneId) async {

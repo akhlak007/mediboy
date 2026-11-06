@@ -31,19 +31,14 @@ import 'package:mediboy/features/product/data/api_product_repository_impl.dart';
 import 'package:mediboy/features/product/data/catalog_api_service.dart';
 import 'package:mediboy/features/product/domain/models/product_model.dart';
 
-const _legacyApiIntegrationEnabled = bool.fromEnvironment(
-  'MEDIBOY_LEGACY_API_TESTS',
-);
+const _walletRulesJson = <String, dynamic>{
+  'minimum_order_amount': 0,
+  'minimum_wallet_usage': 0,
+  'maximum_wallet_usage': 1000,
+};
 
 void main() {
-  if (!_legacyApiIntegrationEnabled) {
-    test(
-      'legacy API integration suite',
-      () {},
-      skip: 'Superseded by the approved frontend-only beta web parity design.',
-    );
-    return;
-  }
+  TestWidgetsFlutterBinding.ensureInitialized();
 
   group('API infrastructure', () {
     test('attaches stored bearer token', () async {
@@ -258,6 +253,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           authRepositoryProvider.overrideWithValue(_ThrowingLogoutRepository()),
+          tokenStoreProvider.overrideWithValue(_MemoryTokenStore('token')),
         ],
       );
       addTearDown(container.dispose);
@@ -771,6 +767,7 @@ void main() {
               'id': 1,
               'pharmacyName': 'Service Pharmacy',
               'pharmacy_zone_map': {'zone_id': 9},
+              'pharmacy_total': 100,
             },
           ],
         };
@@ -779,7 +776,7 @@ void main() {
         return {'wallet_balance': 0};
       }
       if (request.path == '/user/wallet_rule') {
-        return {'wallet_rule': <String, dynamic>{}};
+        return {'wallet_rule': _walletRulesJson};
       }
       if (request.path == '/user/delivery_fee_zone_to_zone') {
         return {
@@ -822,13 +819,14 @@ void main() {
     'checkout reinitialization clears an invalidated quote loader',
     () async {
       final pendingQuote = Completer<Object?>();
+      var quoteRequests = 0;
       final stub = _AsyncStubInterceptor((request) async {
         if (request.path == '/user/service_pharmacies' ||
             request.path == '/user/item_available_pharmacies') {
           return {
             'pharmacies': [
-              {'id': 1, 'name': 'One', 'zone_id': 11},
-              {'id': 2, 'name': 'Two', 'zone_id': 22},
+              {'id': 1, 'name': 'One', 'zone_id': 11, 'pharmacy_total': 100},
+              {'id': 2, 'name': 'Two', 'zone_id': 22, 'pharmacy_total': 100},
             ],
           };
         }
@@ -836,10 +834,18 @@ void main() {
           return {'wallet_balance': 0};
         }
         if (request.path == '/user/wallet_rule') {
-          return {'wallet_rule': <String, dynamic>{}};
+          return {'wallet_rule': _walletRulesJson};
         }
         if (request.path == '/user/delivery_fee_zone_to_zone') {
-          return pendingQuote.future;
+          quoteRequests++;
+          if (quoteRequests == 2) return pendingQuote.future;
+          return {
+            'delivery_fee': {
+              'id': 90 + quoteRequests,
+              'fee': 20,
+              'pick_zone_id': request.data['pick_zone_id'],
+            },
+          };
         }
         return {'success': true};
       });
@@ -885,28 +891,39 @@ void main() {
   test('checkout discards stale delivery quote responses', () async {
     final firstQuote = Completer<Object?>();
     final secondQuote = Completer<Object?>();
+    var quoteRequests = 0;
     final stub = _AsyncStubInterceptor((request) async {
       if (request.path == '/user/service_pharmacies') {
         return {
           'pharmacies': [
-            {'id': 1, 'name': 'One', 'zone_id': 11},
-            {'id': 2, 'name': 'Two', 'zone_id': 22},
+            {'id': 1, 'name': 'One', 'zone_id': 11, 'pharmacy_total': 100},
+            {'id': 2, 'name': 'Two', 'zone_id': 22, 'pharmacy_total': 100},
           ],
         };
       }
       if (request.path == '/user/item_available_pharmacies') {
         return {
           'pharmacies': [
-            {'id': 1, 'name': 'One', 'zone_id': 11},
-            {'id': 2, 'name': 'Two', 'zone_id': 22},
+            {'id': 1, 'name': 'One', 'zone_id': 11, 'pharmacy_total': 100},
+            {'id': 2, 'name': 'Two', 'zone_id': 22, 'pharmacy_total': 100},
           ],
         };
       }
       if (request.path == '/user/current_wallet') return {'wallet_balance': 0};
       if (request.path == '/user/wallet_rule') {
-        return {'wallet_rule': <String, dynamic>{}};
+        return {'wallet_rule': _walletRulesJson};
       }
       if (request.path == '/user/delivery_fee_zone_to_zone') {
+        quoteRequests++;
+        if (quoteRequests == 1) {
+          return {
+            'delivery_fee': {
+              'id': 100,
+              'fee': 30,
+              'pick_zone_id': request.data['pick_zone_id'],
+            },
+          };
+        }
         return request.data['pharmacy_id'] == 1
             ? firstQuote.future
             : secondQuote.future;
@@ -974,13 +991,18 @@ void main() {
         final id = (request.data['pharmacy_ids'] as List).first;
         return {
           'pharmacies': [
-            {'id': id, 'name': 'Pharmacy $id', 'zone_id': id == 1 ? 11 : 22},
+            {
+              'id': id,
+              'name': 'Pharmacy $id',
+              'zone_id': id == 1 ? 11 : 22,
+              'pharmacy_total': 100,
+            },
           ],
         };
       }
       if (request.path == '/user/current_wallet') return {'wallet_balance': 0};
       if (request.path == '/user/wallet_rule') {
-        return {'wallet_rule': <String, dynamic>{}};
+        return {'wallet_rule': _walletRulesJson};
       }
       if (request.path == '/user/delivery_fee_zone_to_zone') {
         return {

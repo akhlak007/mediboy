@@ -5,7 +5,7 @@ import '../network/api_client.dart';
 import '../network/token_store.dart';
 
 import '../../features/address/data/address_api_service.dart';
-import '../../features/address/data/mock_address_repository_impl.dart';
+import '../../features/address/data/api_address_repository_impl.dart';
 import '../../features/address/domain/repositories/address_repository.dart';
 
 import '../../features/auth/data/account_api_service.dart';
@@ -15,7 +15,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/cart/data/commerce_api_service.dart';
 import '../../features/prescriptions/data/prescription_api_service.dart';
 
-import '../../features/orders/data/mock_order_repository_impl.dart';
+import '../../features/orders/data/api_order_repository_impl.dart';
 import '../../features/orders/domain/repositories/order_repository.dart';
 
 import '../../features/pharmacy/data/mock_pharmacy_repository_impl.dart';
@@ -29,12 +29,9 @@ import '../../features/product/domain/models/product_model.dart';
 import '../../features/product/domain/models/product_section_model.dart';
 import '../../features/product/domain/repositories/product_repository.dart';
 
-/// Legacy compatibility flag.
-///
-/// The frontend-only application deliberately ignores this value when
-/// choosing repositories. API services remain in the worktree for isolated
-/// experiments, but no production screen is wired to them.
-final liveApiEnabledProvider = Provider<bool>((ref) => false);
+/// Legacy compatibility flag retained for test overrides.
+/// Production repositories use the approved live Mediboy API integrations.
+final liveApiEnabledProvider = Provider<bool>((ref) => true);
 
 /// Increment to force zone-dependent home data to reload after address changes.
 final homeDataRevisionProvider = StateProvider<int>((ref) => 0);
@@ -93,7 +90,10 @@ final prescriptionApiServiceProvider = Provider<PrescriptionApiService>((ref) {
 });
 
 final addressRepositoryProvider = Provider<AddressRepository>((ref) {
-  return MockAddressRepositoryImpl();
+  return ApiAddressRepositoryImpl(
+    api: ref.watch(addressApiServiceProvider),
+    tokenStore: ref.watch(tokenStoreProvider),
+  );
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -108,7 +108,11 @@ final productRepositoryProvider = Provider<ProductRepository>((ref) {
 });
 
 final pharmacyRepositoryProvider = Provider<PharmacyRepository>((ref) {
-  return ref.watch(mockPharmacyRepositoryProvider);
+  return ApiPharmacyRepositoryImpl(
+    api: ref.watch(publicCatalogApiServiceProvider),
+    addressRepository: ref.watch(addressRepositoryProvider),
+    locationApi: ref.watch(publicAddressApiServiceProvider),
+  );
 });
 
 final mockProductRepositoryProvider = Provider<ProductRepository>((ref) {
@@ -150,5 +154,7 @@ final productDetailDataProvider = FutureProvider.family<ProductModel?, String>((
 });
 
 final orderRepositoryProvider = Provider<OrderRepository>((ref) {
-  return MockOrderRepositoryImpl();
+  return ApiOrderRepositoryImpl(
+    commerce: ref.watch(commerceApiServiceProvider),
+  );
 });

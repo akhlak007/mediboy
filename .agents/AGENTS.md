@@ -1,8 +1,10 @@
 ﻿# Mediboy — Agent Rules & UI/UX Update Specification
 
-> **Scope:** Frontend-only. No live backend in this phase. Simulate all server behaviour
-> with mock/local data, local state, and `shared_preferences` / in-memory storage.
-> Where any older instruction conflicts with this rule, this file takes priority.
+> **Scope:** Flutter frontend connected to the live Mediboy API. Public catalogue and
+> location data use public endpoints; authenticated account, address, cart, pharmacy,
+> delivery, wallet, prescription, and order flows use bearer-authenticated endpoints.
+> Guest addresses remain local until successful synchronization after login. Required
+> authenticated API failures must be visible and retryable, with no mock fallback.
 
 ---
 
@@ -55,12 +57,12 @@
 
 **UI:** `DeliveryAddressesSheet` bottom modal (already exists at `lib/features/address/presentation/delivery_addresses_sheet.dart`).
 
-**Data source:** Mock saved-address list from `savedAddressesProvider` (local only — max 3 addresses).
+**Data source:** Live saved-address list from API #24 through `savedAddressesProvider` (display at most 3 addresses).
 
 **Behaviour:**
-- List/carousel of saved addresses; tapping one marks it active via `activeAddressProvider.notifier.setActive(...)`.
+- List/carousel of saved addresses; tapping one calls API #27 through `activeAddressProvider.notifier.setActive(...)`, then reloads APIs #24 and #28.
 - After switching the active address, invalidate `pharmaciesProvider` and `popularProductsProvider` to re-render home content with new zone data.
-- Name and Contact Number are pre-filled from the local mock auth session (`authStateProvider.state.user`).
+- Name and Contact Number are pre-filled from the authenticated API session (`authStateProvider.state.user`).
 
 ---
 
@@ -74,8 +76,8 @@
 | Contact Number | `AppTextField` (phone keyboard) | Required |
 | Password | `AppTextField` (obscured) | Required |
 
-- **Mock success:** On submit, call `authStateProvider.notifier.register(firstName, lastName, phone, password)` (already simulated locally).
-- Store profile in local session state only (no API).
+- On submit, call the live registration flow through `authStateProvider.notifier.register(...)`.
+- Persist the returned authenticated token/profile using the existing secure session store.
 - On success -> `context.goNamed(RouteNames.home)`.
 
 ### 2.2 Sign-In (`LoginPage` — `lib/features/auth/presentation/login_page.dart`)
@@ -85,8 +87,8 @@
 | Contact Number | `AppTextField` (phone keyboard) | Required |
 | Password | `AppTextField` (obscured) | Required |
 
-- **Mock validation:** Call `authStateProvider.notifier.login(phone, password)`.
-- On success -> store mock auth token + profile locally -> `context.goNamed(RouteNames.home)`.
+- Call the live login flow through `authStateProvider.notifier.login(phone, password)`.
+- On success -> persist the API token/profile and synchronize any guest address -> `context.goNamed(RouteNames.home)`.
 - On failure -> display `authState.errorMessage` inline (already wired).
 
 ---
@@ -146,7 +148,7 @@ dependencies:
 - Increase product name font to `11sp` bold, form/category label to `10sp`.
 - Price label: `12sp` bold (`AppColors.primary`).
 
-Both lists remain populated from their existing providers (`pharmaciesProvider`, `popularProductsProvider`) which use mock data.
+Both lists remain populated from their existing providers (`pharmaciesProvider`, `popularProductsProvider`) using live Mediboy API data.
 
 ---
 
@@ -225,11 +227,12 @@ Pass `isAuthenticated` from `authStateProvider` wherever `MediboyBottomNav.onTap
 
 ## 4. General Implementation Rules
 
-### 4.1 Frontend-Only (No Backend)
-- Never call a real API in this phase. All data comes from:
-  - `shared_preferences` / in-memory local state (addresses, auth session).
-  - Mock data returned by repository classes in `lib/features/*/data/`.
-- If a repository method would normally hit an endpoint, it should return hardcoded/mock data instead.
+### 4.1 Live Mediboy API Integration
+- Use the existing API service/repository boundaries for public and authenticated data.
+- Authenticated address, cart, pharmacy availability, delivery quote, wallet, prescription, and order data must come from the live API.
+- Guest pre-login addresses remain in `shared_preferences` until successful post-login synchronization.
+- On required authenticated API failure, show a clear error with Retry and block the dependent action. Never substitute mock/local business data.
+- Preserve the documented request/response structure; do not change the backend or database schema.
 
 ### 4.2 Design Token Compliance
 - **Always** use tokens from `lib/core/theme/app_colors.dart`, `app_typography.dart`, and `app_spacing.dart`.
@@ -239,8 +242,8 @@ Pass `isAuthenticated` from `authStateProvider` wherever `MediboyBottomNav.onTap
 ### 4.3 State Management
 - Use `flutter_riverpod` (`ConsumerWidget` / `ConsumerStatefulWidget`) for all reactive state.
 - `authStateProvider` -> `AuthStatus` enum (`unknown | guestNoAddress | guestWithAddress | authenticated`).
-- `activeAddressProvider` -> currently active `AddressModel?` (from local storage).
-- `savedAddressesProvider` -> list of all saved addresses.
+- `activeAddressProvider` -> currently active `AddressModel?` (guest local storage or authenticated API #28).
+- `savedAddressesProvider` -> authenticated saved-address list from API #24.
 - `addressCascadeProvider` -> manages Division/District/Thana/Area cascade dropdown state.
 
 ### 4.4 SVG Icons
@@ -291,4 +294,5 @@ Before marking any task complete, confirm:
 - [ ] Tapping Profile tab as guest -> navigates to login screen.
 - [ ] Logged-in Profile tab: filled icon + "Profile" label + no dot badge.
 - [ ] No hardcoded hex values in widget files (all via `AppColors.*` tokens).
-- [ ] No real API calls anywhere — all data is mock/local.
+- [ ] Authenticated address/cart/pharmacy/delivery/wallet/prescription/order flows use the live Mediboy API.
+- [ ] Required authenticated API failures show a clear Retry action and never fall back to mock/local business data.

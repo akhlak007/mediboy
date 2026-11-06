@@ -21,7 +21,8 @@ class ActiveAddressNotifier extends StateNotifier<AsyncValue<AddressModel?>> {
     loadActiveAddress();
   }
 
-  Future<void> loadActiveAddress() async {
+  Future<void> loadActiveAddress({bool throwOnError = false}) async {
+    final previous = state.valueOrNull;
     try {
       final repo = ref.read(addressRepositoryProvider);
       final address = await repo.getActiveAddress();
@@ -29,14 +30,18 @@ class ActiveAddressNotifier extends StateNotifier<AsyncValue<AddressModel?>> {
       state = AsyncValue.data(address);
     } catch (e, st) {
       if (!mounted) return;
-      state = AsyncValue.error(e, st);
+      state = previous == null
+          ? AsyncValue.error(e, st)
+          : AsyncValue.data(previous);
+      if (throwOnError) rethrow;
     }
   }
 
   Future<void> setActive(String addressId) async {
     final repo = ref.read(addressRepositoryProvider);
     await repo.setActiveAddress(addressId);
-    await loadActiveAddress();
+    await loadActiveAddress(throwOnError: true);
+    await repo.getSavedAddresses();
     ref.invalidate(savedAddressesProvider);
     ref.read(homeDataRevisionProvider.notifier).state++;
   }
@@ -44,7 +49,7 @@ class ActiveAddressNotifier extends StateNotifier<AsyncValue<AddressModel?>> {
   Future<void> saveNewAddress(AddressModel address) async {
     final repo = ref.read(addressRepositoryProvider);
     await repo.saveAddress(address);
-    await loadActiveAddress();
+    await loadActiveAddress(throwOnError: true);
     ref.invalidate(savedAddressesProvider);
     ref.read(homeDataRevisionProvider.notifier).state++;
   }
@@ -52,7 +57,8 @@ class ActiveAddressNotifier extends StateNotifier<AsyncValue<AddressModel?>> {
   Future<void> deleteAddress(String addressId) async {
     final repo = ref.read(addressRepositoryProvider);
     await repo.deleteAddress(addressId);
-    await loadActiveAddress();
+    await loadActiveAddress(throwOnError: true);
+    await repo.getSavedAddresses();
     ref.invalidate(savedAddressesProvider);
     ref.read(homeDataRevisionProvider.notifier).state++;
   }

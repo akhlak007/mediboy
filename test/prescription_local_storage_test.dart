@@ -30,6 +30,7 @@ void main() {
 
       final first = ProviderContainer(
         overrides: [
+          liveApiEnabledProvider.overrideWithValue(false),
           dioProvider.overrideWithValue(dio),
           tokenStoreProvider.overrideWithValue(const NoTokenStore()),
           prescriptionStorageDirectoryProvider.overrideWithValue(
@@ -57,6 +58,7 @@ void main() {
 
       final second = ProviderContainer(
         overrides: [
+          liveApiEnabledProvider.overrideWithValue(false),
           dioProvider.overrideWithValue(dio),
           tokenStoreProvider.overrideWithValue(const NoTokenStore()),
           prescriptionStorageDirectoryProvider.overrideWithValue(
@@ -86,6 +88,7 @@ void main() {
 
       final third = ProviderContainer(
         overrides: [
+          liveApiEnabledProvider.overrideWithValue(false),
           dioProvider.overrideWithValue(dio),
           tokenStoreProvider.overrideWithValue(const NoTokenStore()),
           prescriptionStorageDirectoryProvider.overrideWithValue(
@@ -113,6 +116,7 @@ void main() {
       late _FixedAuthNotifier auth;
       final container = ProviderContainer(
         overrides: [
+          liveApiEnabledProvider.overrideWithValue(false),
           authStateProvider.overrideWith((ref) {
             auth = _FixedAuthNotifier(ref, _user('user-1'));
             return auth;
@@ -153,6 +157,7 @@ void main() {
     late _FixedAuthNotifier auth;
     final container = ProviderContainer(
       overrides: [
+        liveApiEnabledProvider.overrideWithValue(false),
         authStateProvider.overrideWith((ref) {
           auth = _FixedAuthNotifier(ref, _user('user-1'));
           return auth;
@@ -189,6 +194,7 @@ void main() {
     });
     final container = ProviderContainer(
       overrides: [
+        liveApiEnabledProvider.overrideWithValue(false),
         authStateProvider.overrideWith(
           (ref) => _FixedAuthNotifier(ref, _user('user-1')),
         ),

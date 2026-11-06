@@ -121,11 +121,21 @@ class AccountApiService {
   Future<double> walletBalance() async {
     final response = await _client.get('/user/current_wallet');
     final value = unwrapData(response.data);
-    if (value is num || value is String) return doubleValue(value);
+    if (value is num || value is String) return _validWalletBalance(value);
     final map = asJsonMap(value, context: 'wallet');
-    return doubleValue(
+    return _validWalletBalance(
       map['balance'] ?? map['wallet_balance'] ?? map['current_wallet'],
     );
+  }
+
+  double _validWalletBalance(Object? raw) {
+    final value = double.tryParse(raw?.toString() ?? '');
+    if (value == null || !value.isFinite || value < 0) {
+      throw const ApiException(
+        'The server returned an invalid wallet balance.',
+      );
+    }
+    return value;
   }
 
   Future<void> saveGuestAddress(Map<String, dynamic> payload) async {

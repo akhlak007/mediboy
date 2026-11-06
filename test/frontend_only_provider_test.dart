@@ -2,10 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mediboy/core/network/token_store.dart';
 import 'package:mediboy/core/providers/repository_providers.dart';
-import 'package:mediboy/features/address/data/mock_address_repository_impl.dart';
+import 'package:mediboy/features/address/data/api_address_repository_impl.dart';
 import 'package:mediboy/features/auth/data/api_auth_repository_impl.dart';
-import 'package:mediboy/features/orders/data/mock_order_repository_impl.dart';
-import 'package:mediboy/features/pharmacy/data/mock_pharmacy_repository_impl.dart';
+import 'package:mediboy/features/orders/data/api_order_repository_impl.dart';
+import 'package:mediboy/features/pharmacy/data/api_pharmacy_repository_impl.dart';
 import 'package:mediboy/features/prescriptions/presentation/providers/prescription_provider.dart';
 import 'package:mediboy/features/product/data/mock_product_repository_impl.dart';
 import 'package:mediboy/features/product/data/api_product_repository_impl.dart';
@@ -13,7 +13,7 @@ import 'package:mediboy/features/product/data/api_product_repository_impl.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('only explicitly approved product and auth data use the API', () {
+  test('production repositories use the approved live API implementations', () {
     final container = ProviderContainer(
       overrides: [liveApiEnabledProvider.overrideWithValue(true)],
     );
@@ -21,7 +21,7 @@ void main() {
 
     expect(
       container.read(addressRepositoryProvider),
-      isA<MockAddressRepositoryImpl>(),
+      isA<ApiAddressRepositoryImpl>(),
     );
     expect(
       container.read(authRepositoryProvider),
@@ -37,11 +37,11 @@ void main() {
     );
     expect(
       container.read(pharmacyRepositoryProvider),
-      isA<MockPharmacyRepositoryImpl>(),
+      isA<ApiPharmacyRepositoryImpl>(),
     );
     expect(
       container.read(orderRepositoryProvider),
-      isA<MockOrderRepositoryImpl>(),
+      isA<ApiOrderRepositoryImpl>(),
     );
   });
 

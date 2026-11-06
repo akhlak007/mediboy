@@ -43,8 +43,8 @@ class HomePage extends ConsumerWidget {
         activeLocationText: address == null
             ? 'Chasara, Fatullah'
             : '${address.area}, ${address.thana}',
-        cartItemCount: cart.totalItemCount,
-        cartTotalPrice: cart.grandTotal > 0 ? cart.grandTotal : 2170.0,
+        cartItemCount: cart.uniqueItemCount,
+        cartTotalPrice: cart.grandTotal,
         isAuthenticated: auth.status == AuthStatus.authenticated,
         onChangeLocationTap: () => DeliveryAddressesSheet.show(context),
         onSearchTap: () => context.pushNamed(RouteNames.search),
@@ -61,6 +61,24 @@ class HomePage extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 20),
           children: [
+            if (auth.status == AuthStatus.authenticated &&
+                auth.errorMessage != null)
+              MaterialBanner(
+                content: Text(
+                  'Your saved delivery address could not be synchronized: ${auth.errorMessage}',
+                ),
+                actions: [
+                  TextButton.icon(
+                    onPressed: auth.isLoading
+                        ? null
+                        : () => ref
+                              .read(authStateProvider.notifier)
+                              .retryGuestAddressSync(),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
             pharmacies.when(
               data: (items) => items.isEmpty
                   ? const _PharmacyUnavailable(
@@ -68,7 +86,7 @@ class HomePage extends ConsumerWidget {
                     )
                   : PharmacyAvailabilitySection(
                       pharmacies: items,
-                      cartItemCount: cart.totalItemCount,
+                      cartItemCount: cart.uniqueItemCount,
                     ),
               loading: () => const PharmacyCardsSkeleton(),
               error: (_, __) => _PharmacyUnavailable(
@@ -93,7 +111,7 @@ class HomePage extends ConsumerWidget {
       ),
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: 0,
-        cartBadge: cart.totalItemCount,
+        cartBadge: cart.uniqueItemCount,
         orderBadge: 3,
         showAuthenticatedBadges: auth.status == AuthStatus.authenticated,
         onTap: (index) =>
@@ -793,13 +811,21 @@ class _PopularProductTile extends ConsumerWidget {
                   ),
                   const SizedBox(width: AppSpacing.spaceXs),
                   InkWell(
-                    onTap: () {
+                    onTap: () async {
                       final auth = ref.read(authStateProvider);
                       if (auth.status != AuthStatus.authenticated) {
                         context.goNamed(RouteNames.login);
                         return;
                       }
-                      ref.read(cartProvider.notifier).addToCart(product);
+                      await ref.read(cartProvider.notifier).addToCart(product);
+                      if (!context.mounted) return;
+                      final cartError = ref.read(cartProvider).errorMessage;
+                      if (cartError != null) {
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(cartError)));
+                        return;
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('${product.name} added to cart!'),

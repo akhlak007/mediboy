@@ -167,6 +167,18 @@ class ApiOrderRepositoryImpl implements OrderRepository {
         requiresPrescription: rx,
         description: '',
         imageUrl: productJson['product_cover_image_path']?.toString(),
+        cartIncrement: ProductModel.normalizeCartIncrement(
+          intValue(
+            productJson['cart_qty_inc'] ??
+                productJson['cartQtyInc'] ??
+                productJson['cart_quantity_increase'] ??
+                productJson['cart_inc_value'],
+            fallback: 1,
+          ),
+        ),
+        cartText: stringValue(
+          productJson['cart_text'] ?? productJson['cartText'],
+        ),
       ),
       quantity: intValue(json['quantity'], fallback: 1),
       unitPrice: price,

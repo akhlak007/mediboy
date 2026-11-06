@@ -65,7 +65,7 @@ void main() {
                     'genericName': 'API Generic',
                     'retail_max_price': 75,
                     'unit_in_pack': '10 tablets in a strip',
-                    'cart_inc_value': 10,
+                    'cart_qty_inc': 10,
                     'cart_text': 'Capsule',
                     'quantity': '20 mg',
                     'type': 'Tablet',
@@ -298,6 +298,134 @@ void main() {
 
     expect(selector.initialValue, 1);
     expect(find.text('1 Tablet'), findsOneWidget);
+  });
+
+  test('dynamic increment factor N=5 populates exactly 100 rows (5, 10, 15, ..., 500)', () {
+    const product = ProductModel(
+      id: 'n-5-product',
+      name: 'N5 Medicine',
+      strength: '500 mg',
+      form: 'Tablet',
+      packSize: '5 tablets in strip',
+      genericName: 'Generic',
+      manufacturer: 'Pharma',
+      price: 25,
+      mrp: 25,
+      description: 'Desc',
+      cartIncrement: 5,
+      cartText: 'Tablet',
+    );
+
+    expect(product.effectiveCartIncrement, 5);
+    expect(product.cartQuantityOptions, hasLength(100));
+    expect(product.cartQuantityOptions[0], 5);
+    expect(product.cartQuantityOptions[1], 10);
+    expect(product.cartQuantityOptions[2], 15);
+    expect(product.cartQuantityOptions[99], 500);
+    expect(product.cartQuantityLabel(5), '5 Tablet');
+    expect(product.cartQuantityLabel(500), '500 Tablet');
+  });
+
+  test('ApiProductRepositoryImpl extracts increment factor N from multiple API aliases', () {
+    final repository = ApiProductRepositoryImpl(
+      CatalogApiService(ApiClient(tokenStore: const NoTokenStore())),
+    );
+
+    for (final field in [
+      'cart_qty_inc',
+      'cartQtyInc',
+      'cart_quantity_increase',
+      'cart_inc_value',
+      'cart_increment_value',
+      'cartIncValue',
+      'cart_quantity_increment',
+      'quantity_increase',
+      'quantity_increment',
+      'unit_increment',
+      'increment_factor',
+      'cart_increment',
+    ]) {
+      final product = repository.productFromJson({
+        'id': 100,
+        'productName': 'Alias Medicine',
+        'type': 'Capsule',
+        field: 15,
+      });
+      expect(product.effectiveCartIncrement, 15, reason: 'Failed for field: $field');
+      expect(product.cartQuantityOptions.first, 15);
+      expect(product.cartQuantityOptions.last, 1500);
+    }
+  });
+
+  testWidgets('Product Details displays retry button on API failure without mock fallback', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    var retryCount = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          productDetailDataProvider.overrideWith((ref, id) async {
+            retryCount++;
+            throw Exception('API #10 network connection failed');
+          }),
+        ],
+        child: const MaterialApp(
+          home: ProductDetailPage(productId: 'fail-product'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify retry UI is displayed and no product details or mock numbers are shown
+    expect(find.text('Failed to load product details'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+
+    // Tap retry and verify provider is re-called
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(retryCount, 2);
+  });
+
+  testWidgets('Product Details displays retry button when API returns null product', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    var loadCount = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          productDetailDataProvider.overrideWith((ref, id) async {
+            loadCount++;
+            return null;
+          }),
+        ],
+        child: const MaterialApp(
+          home: ProductDetailPage(productId: 'null-product'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Product not found'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(loadCount, 2);
   });
 }
 

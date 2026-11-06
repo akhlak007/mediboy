@@ -8,6 +8,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
+import 'providers/checkout_provider.dart';
 import '../../../app/router/route_names.dart';
 import '../../../features/product/domain/models/product_model.dart';
 import '../../../core/widgets/app_image.dart';
@@ -15,12 +16,39 @@ import '../../../core/widgets/app_modal_sheet.dart';
 import '../../../core/widgets/auth_required_state.dart';
 import '../../pharmacy/domain/models/pharmacy_model.dart';
 
-final cartPharmaciesProvider = FutureProvider((ref) {
-  ref.watch(homeDataRevisionProvider);
-  final cartItems = ref.watch(cartProvider.select((state) => state.items));
-  if (cartItems.isEmpty) return Future.value(const <PharmacyModel>[]);
-  return ref.watch(homeApiPharmacyRepositoryProvider).getNearestPharmacies();
-});
+final cartPharmaciesProvider = FutureProvider.family<List<PharmacyModel>, bool>(
+  (ref, selfPickup) async {
+    ref.watch(homeDataRevisionProvider);
+    final cartItems = ref.watch(cartProvider.select((state) => state.items));
+    if (cartItems.isEmpty) return const <PharmacyModel>[];
+    final servicePharmacies = await ref
+        .watch(homeApiPharmacyRepositoryProvider)
+        .getNearestPharmacies();
+    if (servicePharmacies.isEmpty) return const <PharmacyModel>[];
+    final byId = {
+      for (final pharmacy in servicePharmacies) pharmacy.id: pharmacy,
+    };
+    final rows = await ref
+        .watch(commerceApiServiceProvider)
+        .availablePharmacies(
+          pharmacyIds: servicePharmacies.map((item) => item.id).toList(),
+          pickupType: selfPickup ? 'self_pickup' : 'home_delivery',
+          products: checkoutProductInputs(cartItems),
+        );
+    return rows
+        .map((row) {
+          final nested = row['pharmacy'];
+          final id =
+              (row['pharmacy_id'] ??
+                      (nested is Map ? nested['id'] : null) ??
+                      row['id'])
+                  ?.toString();
+          return availablePharmacyFromApi(row, id == null ? null : byId[id]);
+        })
+        .whereType<PharmacyModel>()
+        .toList(growable: false);
+  },
+);
 
 class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
@@ -56,7 +84,7 @@ class _CartPageState extends ConsumerState<CartPage> {
     final cartState = ref.watch(cartProvider);
     final authState = ref.watch(authStateProvider);
     final cartItemsList = List.from(cartState.items);
-    final totalItemCount = cartState.totalItemCount;
+    final totalItemCount = cartState.uniqueItemCount;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -102,6 +130,19 @@ class _CartPageState extends ConsumerState<CartPage> {
                     ),
 
                     const _MedicineDeliveryNotice(),
+
+                    if (cartState.errorMessage != null)
+                      MaterialBanner(
+                        content: Text(cartState.errorMessage!),
+                        actions: [
+                          TextButton.icon(
+                            onPressed: () =>
+                                ref.read(cartProvider.notifier).refresh(),
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Retry'),
+                          ),
+                        ],
+                      ),
 
                     const Divider(
                       height: 1,
@@ -152,15 +193,12 @@ class _CartPageState extends ConsumerState<CartPage> {
                                     totalPrice: cartItem.totalPrice.toInt(),
                                     imageUrl: p.imageUrl,
                                     onAddMore: () {
-                                      ref
-                                          .read(cartProvider.notifier)
-                                          .incrementQuantity(p.id);
+                                      context.pushNamed(
+                                        RouteNames.productDetail,
+                                        pathParameters: {'id': p.id},
+                                      );
                                     },
-                                    onRemove: () {
-                                      ref
-                                          .read(cartProvider.notifier)
-                                          .removeFromCart(p.id);
-                                    },
+                                    onRemove: () => _confirmRemove(p.id),
                                   );
                                 },
                               ),
@@ -236,6 +274,40 @@ class _CartPageState extends ConsumerState<CartPage> {
       priority: _selectedPriority,
     );
     context.pushNamed(RouteNames.checkout);
+  }
+
+  Future<void> _confirmRemove(String productId) async {
+    final confirmed = await AppModalSheet.show<bool>(
+      context: context,
+      title: 'Remove cart item?',
+      subtitle: 'Are you sure you want to delete this item from your cart?',
+      isDismissible: false,
+      child: Builder(
+        builder: (sheetContext) => Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(sheetContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.spaceMd),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(sheetContext).pop(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.statusCancelledForeground,
+                  foregroundColor: AppColors.surface,
+                ),
+                child: const Text('Delete'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await ref.read(cartProvider.notifier).removeFromCart(productId);
   }
 
   Widget _buildEmptyCart(BuildContext context) {
@@ -853,7 +925,9 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final pharmaciesAsync = ref.watch(cartPharmaciesProvider);
+    final pharmaciesAsync = ref.watch(
+      cartPharmaciesProvider(widget.selfPickup),
+    );
     PharmacyModel? selectedPharmacy;
     for (final pharmacy
         in pharmaciesAsync.valueOrNull ?? const <PharmacyModel>[]) {
@@ -877,16 +951,29 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
               ),
               const SizedBox(height: AppSpacing.spaceSm),
               OutlinedButton.icon(
-                onPressed: () => ref.invalidate(cartPharmaciesProvider),
+                onPressed: () =>
+                    ref.invalidate(cartPharmaciesProvider(widget.selfPickup)),
                 icon: const Icon(Icons.refresh_rounded),
                 label: const Text('Try again'),
               ),
             ],
           ),
           data: (pharmacies) => pharmacies.isEmpty
-              ? Text(
-                  'No pharmacy is available for this cart.',
-                  style: AppTypography.bodySmall,
+              ? Column(
+                  children: [
+                    Text(
+                      'No pharmacy is available for this cart.',
+                      style: AppTypography.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    OutlinedButton.icon(
+                      onPressed: () => ref.invalidate(
+                        cartPharmaciesProvider(widget.selfPickup),
+                      ),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Retry'),
+                    ),
+                  ],
                 )
               : SuggestedPharmacyCarousel(
                   pharmacies: pharmacies,
@@ -919,30 +1006,20 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
               ? 'Select a pharmacy'
               : widget.selfPickup
               ? 'Self pickup'
-              : 'Regular delivery',
-          fee: selectedPharmacy == null
-              ? null
-              : widget.selfPickup
-              ? 0
-              : 30,
+              : 'Calculated from your zones',
+          fee: widget.selfPickup && selectedPharmacy != null ? 0 : null,
           selected: _priority == 'standard',
           onTap: () => setState(() => _priority = 'standard'),
         ),
         const SizedBox(height: AppSpacing.spaceSm),
         _DeliveryFeeChoice(
-          title: 'Express',
+          title: 'Instant Delivery',
           subtitle: selectedPharmacy == null
               ? 'Select a pharmacy'
-              : widget.selfPickup
-              ? 'Self pickup'
-              : 'Priority delivery',
-          fee: selectedPharmacy == null
-              ? null
-              : widget.selfPickup
-              ? 0
-              : 60,
-          selected: _priority == 'express',
-          onTap: () => setState(() => _priority = 'express'),
+              : 'Unavailable for this selection',
+          fee: null,
+          selected: false,
+          onTap: null,
         ),
         const SizedBox(height: AppSpacing.spaceLg),
         Row(
@@ -1071,7 +1148,9 @@ class _SuggestedPharmacyCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    'Total: ৳${pharmacyTotal.toStringAsFixed(2)}',
+                    pharmacy.offerTotal == null
+                        ? 'Offer unavailable'
+                        : 'Total: ৳${pharmacy.offerTotal!.toStringAsFixed(2)}',
                     style: AppTypography.bodySmall.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1140,28 +1219,6 @@ class SuggestedPharmacyCarousel extends StatelessWidget {
                   );
                 },
               ),
-              if (currentPage > 0)
-                Positioned(
-                  left: 0,
-                  child: _CarouselArrow(
-                    icon: Icons.chevron_left_rounded,
-                    onPressed: () => controller.previousPage(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOutCubic,
-                    ),
-                  ),
-                ),
-              if (currentPage < pharmacies.length - 1)
-                Positioned(
-                  right: 0,
-                  child: _CarouselArrow(
-                    icon: Icons.chevron_right_rounded,
-                    onPressed: () => controller.nextPage(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOutCubic,
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -1190,36 +1247,12 @@ class SuggestedPharmacyCarousel extends StatelessWidget {
   }
 }
 
-class _CarouselArrow extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  const _CarouselArrow({required this.icon, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      shape: const CircleBorder(),
-      elevation: 2,
-      child: IconButton(
-        onPressed: onPressed,
-        icon: Icon(icon),
-        color: AppColors.primary,
-        iconSize: 20,
-        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-        padding: EdgeInsets.zero,
-      ),
-    );
-  }
-}
-
 class _DeliveryFeeChoice extends StatelessWidget {
   final String title;
   final String subtitle;
   final double? fee;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _DeliveryFeeChoice({
     required this.title,

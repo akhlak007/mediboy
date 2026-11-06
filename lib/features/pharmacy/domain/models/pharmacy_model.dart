@@ -8,6 +8,7 @@ class PharmacyModel {
   final double distanceKm;
   final String? imageUrl;
   final String? zoneId;
+  final double? offerTotal;
 
   const PharmacyModel({
     required this.id,
@@ -19,5 +20,6 @@ class PharmacyModel {
     required this.distanceKm,
     this.imageUrl,
     this.zoneId,
+    this.offerTotal,
   });
 }

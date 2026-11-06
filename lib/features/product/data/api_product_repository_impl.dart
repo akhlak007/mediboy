@@ -70,10 +70,23 @@ class ApiProductRepositoryImpl implements ProductRepository {
       fallback: retailPrice,
     );
     final mappedCartIncrement = _cartIncrement(
-      json['cart_inc_value'] ??
+      json['cart_qty_inc'] ??
+          json['cartQtyInc'] ??
+          json['cart_quantity_increase'] ??
+          json['cart_inc_value'] ??
           json['cart_increment_value'] ??
           json['cartIncValue'] ??
-          json['cart-increase-value'],
+          json['cart-increase-value'] ??
+          json['cart_quantity_increment'] ??
+          json['cartQuantityIncrease'] ??
+          json['cartQuantityIncrement'] ??
+          json['quantity_increase'] ??
+          json['quantity_increment'] ??
+          json['unit_increment'] ??
+          json['increment_factor'] ??
+          json['cart_increment'] ??
+          json['cart_step'] ??
+          json['step'],
     );
     return ProductModel(
       id: stringValue(json['id']),
@@ -94,7 +107,13 @@ class ApiProductRepositoryImpl implements ProductRepository {
       category: _category(json['category_id']),
       isColdChain: boolValue(json['is_freezing']),
       cartIncrement: mappedCartIncrement,
-      cartText: stringValue(json['cart_text'] ?? json['cartText']),
+      cartText: stringValue(
+        json['cart_text'] ??
+            json['cartText'] ??
+            json['cart_unit'] ??
+            json['unit'] ??
+            json['unit_label'],
+      ),
     );
   }
 

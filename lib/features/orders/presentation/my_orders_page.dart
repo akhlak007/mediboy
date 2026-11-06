@@ -82,7 +82,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     final ordersAsync = ref.watch(ordersListProvider);
     final allOrdersAsync = ref.watch(allOrdersProvider);
     final allOrders = allOrdersAsync.valueOrNull ?? const [];
-    final cartItems = ref.watch(cartProvider).totalItemCount;
+    final cartItems = ref.watch(cartProvider).uniqueItemCount;
     final isAuthenticated =
         ref.watch(authStateProvider).status == AuthStatus.authenticated;
     final topPadding = MediaQuery.paddingOf(context).top;
@@ -260,14 +260,32 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                                           ref.invalidate(allOrdersProvider);
                                           ref.invalidate(ordersListProvider);
                                         },
-                                        onOrderAgain: () {
+                                        onOrderAgain: () async {
                                           for (final item in order.items) {
-                                            ref
+                                            await ref
                                                 .read(cartProvider.notifier)
                                                 .addToCart(
                                                   item.product,
                                                   quantity: item.quantity,
                                                 );
+                                            if (ref
+                                                    .read(cartProvider)
+                                                    .errorMessage !=
+                                                null) {
+                                              if (!context.mounted) return;
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    ref
+                                                        .read(cartProvider)
+                                                        .errorMessage!,
+                                                  ),
+                                                ),
+                                              );
+                                              return;
+                                            }
                                           }
                                         },
                                       ),

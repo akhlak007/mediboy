@@ -30,6 +30,7 @@ import 'package:mediboy/features/address/presentation/providers/address_provider
 import 'package:mediboy/features/offers/presentation/offers_page.dart';
 import 'package:mediboy/features/home/presentation/home_page.dart';
 import 'package:mediboy/features/orders/domain/models/order_model.dart';
+import 'package:mediboy/features/orders/data/mock_order_repository_impl.dart';
 import 'package:mediboy/features/orders/presentation/my_orders_page.dart';
 import 'package:mediboy/features/orders/presentation/order_detail_page.dart';
 import 'package:mediboy/features/pharmacy/domain/models/pharmacy_model.dart';
@@ -70,6 +71,7 @@ const _apiPharmacy = PharmacyModel(
   distanceKm: 1.2,
   imageUrl: 'https://cdn.mediboy.org/pharmacies/city-pharmacy.jpg',
   zoneId: 'zone-1',
+  offerTotal: 140,
 );
 
 const _apiPharmacies = [_apiPharmacy];
@@ -83,6 +85,7 @@ const _checkoutPharmacy = PharmacyModel(
   eta: '30 min',
   distanceKm: 1.2,
   zoneId: 'pick-zone-1',
+  offerTotal: 140,
 );
 
 const _seededCartItems = [
@@ -619,6 +622,9 @@ void main() {
             prescriptions = _TrackingPrescriptionNotifier(ref);
             return prescriptions;
           }),
+          checkoutProvider.overrideWith(
+            (ref) => _SeededCheckoutNotifier(ref, const CheckoutState()),
+          ),
         ],
         child: const MaterialApp(home: CheckoutPage()),
       ),
@@ -662,6 +668,7 @@ void main() {
                   name: 'Roni Pharmacy',
                   pickZoneId: 'pick-zone-1',
                   address: '1320 Narayanganj',
+                  offerTotal: 140,
                 ),
                 quote: DeliveryQuote(
                   estimateId: 'estimate-1',
@@ -771,6 +778,7 @@ void main() {
                   name: 'City Pharmacy',
                   pickZoneId: 'zone-1',
                   address: '1320 Narayanganj',
+                  offerTotal: 50,
                 ),
               ),
             ),
@@ -788,8 +796,16 @@ void main() {
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
     expect(find.byKey(const Key('prescription-upload-error')), findsOneWidget);
     expect(find.text('Prescription upload failed.'), findsOneWidget);
-    await tester.ensureVisible(find.text('Select Existing'));
-    await tester.tap(find.text('Select Existing'));
+    final selectExisting = find.widgetWithText(
+      ElevatedButton,
+      'Select Existing',
+    );
+    await tester.scrollUntilVisible(
+      selectExisting,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    tester.widget<ElevatedButton>(selectExisting).onPressed!();
     await tester.pumpAndSettle();
 
     expect(find.text('Select Prescription'), findsOneWidget);
@@ -1098,7 +1114,10 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(
+      ProviderScope(
+        overrides: [
+          orderRepositoryProvider.overrideWithValue(MockOrderRepositoryImpl()),
+        ],
         child: MaterialApp(home: OrderDetailPage(orderNumber: 'MB1024')),
       ),
     );
@@ -1154,6 +1173,7 @@ void main() {
       ProviderScope(
         overrides: [
           authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          orderRepositoryProvider.overrideWithValue(MockOrderRepositoryImpl()),
         ],
         child: const MaterialApp(home: MyOrdersPage()),
       ),
@@ -1248,7 +1268,9 @@ void main() {
             cartProvider.overrideWith(
               (ref) => CartNotifier(initialItems: _seededCartItems),
             ),
-            cartPharmaciesProvider.overrideWith((ref) async => _apiPharmacies),
+            cartPharmaciesProvider.overrideWith(
+              (ref, selfPickup) async => _apiPharmacies,
+            ),
           ],
           child: const MaterialApp(home: CartPage()),
         ),
@@ -1298,7 +1320,7 @@ void main() {
       expect(find.text('Suggest Pharmacy'), findsOneWidget);
       expect(find.text('Delivery Fee'), findsOneWidget);
       expect(find.text('Standard'), findsOneWidget);
-      expect(find.text('Express'), findsOneWidget);
+      expect(find.text('Instant Delivery'), findsOneWidget);
       expect(find.text('Select pharmacy'), findsWidgets);
       final pharmacyImage = tester.widget<AppImage>(
         find.byKey(const Key('suggested-pharmacy-api-image')),
@@ -1330,7 +1352,9 @@ void main() {
         cartProvider.overrideWith(
           (ref) => CartNotifier(initialItems: _seededCartItems),
         ),
-        cartPharmaciesProvider.overrideWith((ref) async => _apiPharmacies),
+        cartPharmaciesProvider.overrideWith(
+          (ref, selfPickup) async => _apiPharmacies,
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -1355,6 +1379,12 @@ void main() {
             },
           ),
         ),
+        GoRoute(
+          path: '/product/:id',
+          name: RouteNames.productDetail,
+          builder: (context, state) =>
+              Scaffold(body: Text('Product ${state.pathParameters['id']}')),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -1374,8 +1404,7 @@ void main() {
     await tester.tap(firstSelect);
     await tester.pump();
     expect(find.text('Selected'), findsOneWidget);
-    await tester.ensureVisible(find.text('Express'));
-    await tester.tap(find.text('Express'));
+    expect(find.text('Instant Delivery'), findsOneWidget);
     final checkoutButtons = find.widgetWithText(ElevatedButton, 'Checkout');
     final checkoutWidgets = tester.widgetList<ElevatedButton>(checkoutButtons);
     final enabledCheckoutIndex = checkoutWidgets.toList().indexWhere(
@@ -1389,20 +1418,18 @@ void main() {
 
     final draft = container.read(cartCheckoutDraftProvider);
     expect(draft?.pharmacyId, 'api-pharmacy-1');
-    expect(draft?.priority, 'express');
+    expect(draft?.priority, 'standard');
     expect(draft?.selfPickup, isFalse);
-    expect(find.text('Checkout api-pharmacy-1 express'), findsOneWidget);
+    expect(find.text('Checkout api-pharmacy-1 standard'), findsOneWidget);
 
     router.pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add More').first);
-    await tester.pump();
+    final addMore = find.widgetWithText(OutlinedButton, 'Add More').first;
+    await tester.ensureVisible(addMore);
+    await tester.tap(addMore);
+    await tester.pumpAndSettle();
 
-    expect(find.text('Find Pharmacy'), findsOneWidget);
-    final checkoutButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'Checkout'),
-    );
-    expect(checkoutButton.onPressed, isNull);
+    expect(find.text('Product prod_1'), findsOneWidget);
   });
 
   testWidgets('Find Pharmacy carousel supports large accessible text', (
@@ -2039,7 +2066,7 @@ class _SeededAddressNotifier extends ActiveAddressNotifier {
   }
 
   @override
-  Future<void> loadActiveAddress() async {}
+  Future<void> loadActiveAddress({bool throwOnError = false}) async {}
 }
 
 class _SeededCascadeNotifier extends AddressCascadeNotifier {

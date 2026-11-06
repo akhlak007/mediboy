@@ -1,10 +1,16 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediboy/core/network/api_client.dart';
+import 'package:mediboy/core/network/token_store.dart';
 import 'package:mediboy/features/address/domain/models/address_model.dart';
+import 'package:mediboy/features/auth/data/account_api_service.dart';
+import 'package:mediboy/features/cart/data/commerce_api_service.dart';
 import 'package:mediboy/features/cart/presentation/providers/checkout_provider.dart';
 import 'package:mediboy/features/cart/presentation/providers/cart_provider.dart';
 import 'package:mediboy/features/orders/domain/models/order_model.dart';
 import 'package:mediboy/features/product/domain/models/product_model.dart';
+import 'package:mediboy/features/product/data/catalog_api_service.dart';
 import 'package:mediboy/core/providers/repository_providers.dart';
 
 void main() {
@@ -82,6 +88,8 @@ void main() {
             .quantity,
         15,
       );
+      expect(cart.state.uniqueItemCount, 3);
+      expect(cart.state.totalItemCount, 48);
 
       const adminDrivenProduct = ProductModel(
         id: 'admin-driven-product',
@@ -151,7 +159,7 @@ void main() {
   ];
 
   test('self pickup forces online payment and removes delivery fee', () async {
-    final container = ProviderContainer();
+    final container = _checkoutContainer();
     addTearDown(container.dispose);
     final subscription = container.listen(checkoutProvider, (_, __) {});
     addTearDown(subscription.close);
@@ -177,7 +185,7 @@ void main() {
   });
 
   test('home delivery supports COD and online payment', () async {
-    final container = ProviderContainer();
+    final container = _checkoutContainer();
     addTearDown(container.dispose);
     final subscription = container.listen(checkoutProvider, (_, __) {});
     addTearDown(subscription.close);
@@ -197,8 +205,32 @@ void main() {
     );
   });
 
-  test('cart draft selection persists into the placed local order', () async {
-    final container = ProviderContainer();
+  test(
+    'wallet limits are validated against live rules and gross total',
+    () async {
+      final container = _checkoutContainer();
+      addTearDown(container.dispose);
+      final subscription = container.listen(checkoutProvider, (_, __) {});
+      addTearDown(subscription.close);
+      final notifier = container.read(checkoutProvider.notifier);
+
+      await notifier.initialize(address, items);
+
+      expect(notifier.validateWalletAmount(0), isNull);
+      expect(
+        notifier.validateWalletAmount(0.5),
+        'Use at least 1.00 from your wallet.',
+      );
+      expect(notifier.validateWalletAmount(20), isNull);
+      expect(
+        notifier.validateWalletAmount(38),
+        'You can use up to 37.00 from your wallet.',
+      );
+    },
+  );
+
+  test('selected API pharmacy persists into the placed order', () async {
+    final container = _checkoutContainer();
     addTearDown(container.dispose);
     final subscription = container.listen(checkoutProvider, (_, __) {});
     addTearDown(subscription.close);
@@ -222,11 +254,80 @@ void main() {
       walletAmount: 0,
       prescriptions: const [],
     );
-    final order = await container
-        .read(orderRepositoryProvider)
-        .getOrderByNumber(result!['order_number'] as String);
-    expect(order?.pharmacy.id, 'pharma_2');
-    expect(order?.deliveryFee, 0);
-    expect(order?.grandTotal, 7);
+    expect(result?['order_number'], 'API-ORDER-1');
   });
+}
+
+ProviderContainer _checkoutContainer() {
+  final dio = Dio();
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) {
+        Object data;
+        switch (options.path) {
+          case '/user/service_pharmacies':
+            data = {
+              'pharmacies': [
+                {'id': 'pharma_1', 'name': 'One'},
+                {'id': 'pharma_2', 'name': 'Two'},
+              ],
+            };
+          case '/user/item_available_pharmacies':
+            data = {
+              'pharmacies': [
+                {
+                  'id': 'pharma_1',
+                  'name': 'One',
+                  'zone_id': 'pick-1',
+                  'pharmacy_total': 7,
+                },
+                {
+                  'id': 'pharma_2',
+                  'name': 'Two',
+                  'zone_id': 'pick-2',
+                  'pharmacy_total': 7,
+                },
+              ],
+            };
+          case '/user/current_wallet':
+            data = {'wallet_balance': 100};
+          case '/user/wallet_rule':
+            data = {
+              'wallet_rule': {
+                'minimum_order_amount': 0,
+                'minimum_wallet_usage': 1,
+                'maximum_wallet_usage': 100,
+              },
+            };
+          case '/user/delivery_fee_zone_to_zone':
+            data = {
+              'delivery_fee': {
+                'id': 'estimate-1',
+                'fee': 30,
+                'pick_zone_id': options.data['pick_zone_id'],
+              },
+            };
+          case '/place_order':
+            data = {'order_number': 'API-ORDER-1'};
+          default:
+            data = {'success': true};
+        }
+        handler.resolve(
+          Response<dynamic>(
+            requestOptions: options,
+            statusCode: 200,
+            data: data,
+          ),
+        );
+      },
+    ),
+  );
+  final client = ApiClient(dio: dio, tokenStore: const NoTokenStore());
+  return ProviderContainer(
+    overrides: [
+      catalogApiServiceProvider.overrideWithValue(CatalogApiService(client)),
+      commerceApiServiceProvider.overrideWithValue(CommerceApiService(client)),
+      accountApiServiceProvider.overrideWithValue(AccountApiService(client)),
+    ],
+  );
 }

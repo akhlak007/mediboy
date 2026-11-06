@@ -50,7 +50,7 @@ class _OffersPageState extends ConsumerState<OffersPage> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authStateProvider);
     final isAuthenticated = auth.status == AuthStatus.authenticated;
-    final cartItems = ref.watch(cartProvider).totalItemCount;
+    final cartItems = ref.watch(cartProvider).uniqueItemCount;
     final allOrders = ref.watch(allOrdersProvider).valueOrNull ?? const [];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

@@ -42,6 +42,7 @@ final authStateProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
 
 class AuthNotifier extends StateNotifier<AuthState> {
   final Ref ref;
+  int _authGeneration = 0;
 
   AuthNotifier(this.ref) : super(const AuthState()) {
     ref.listen<int>(sessionExpiryProvider, (previous, next) {
@@ -66,17 +67,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> checkAuthStatus() async {
+    final generation = ++_authGeneration;
     state = state.copyWith(isLoading: true);
     try {
       final repo = ref.read(authRepositoryProvider);
       final user = await repo.getCurrentUser();
+      if (!mounted || generation != _authGeneration) return;
       if (user != null) {
         state = AuthState(status: AuthStatus.authenticated, user: user);
+        await ref.read(cartProvider.notifier).refresh();
       } else {
         state = const AuthState(status: AuthStatus.guestWithAddress);
       }
     } catch (e) {
+      if (!mounted || generation != _authGeneration) return;
       final token = await ref.read(tokenStoreProvider).read();
+      if (!mounted || generation != _authGeneration) return;
       state = token == null || token.isEmpty
           ? const AuthState(status: AuthStatus.guestWithAddress)
           : AuthState(
@@ -87,6 +93,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> login(String phone, String password) async {
+    _authGeneration++;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final repo = ref.read(authRepositoryProvider);
@@ -99,7 +106,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
               defaultName: user.fullName,
               defaultPhone: user.phone,
             );
-        await ref.read(activeAddressProvider.notifier).loadActiveAddress();
+        await ref
+            .read(activeAddressProvider.notifier)
+            .loadActiveAddress(throwOnError: true);
         ref.invalidate(savedAddressesProvider);
         ref.read(homeDataRevisionProvider.notifier).state++;
       } catch (error) {
@@ -125,6 +134,32 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<void> retryGuestAddressSync() async {
+    final user = state.user;
+    if (state.status != AuthStatus.authenticated || user == null) return;
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await ref
+          .read(addressRepositoryProvider)
+          .syncGuestAddress(
+            defaultName: user.fullName,
+            defaultPhone: user.phone,
+          );
+      await ref
+          .read(activeAddressProvider.notifier)
+          .loadActiveAddress(throwOnError: true);
+      ref.invalidate(savedAddressesProvider);
+      ref.read(homeDataRevisionProvider.notifier).state++;
+      state = AuthState(status: AuthStatus.authenticated, user: user);
+    } catch (error) {
+      state = AuthState(
+        status: AuthStatus.authenticated,
+        user: user,
+        errorMessage: error is ApiException ? error.message : error.toString(),
+      );
+    }
+  }
+
   Future<bool> register(
     String firstName,
     String lastName,
@@ -132,6 +167,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String password,
     String otp,
   ) async {
+    _authGeneration++;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final repo = ref.read(authRepositoryProvider);
@@ -151,7 +187,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
               defaultName: user.fullName,
               defaultPhone: user.phone,
             );
-        await ref.read(activeAddressProvider.notifier).loadActiveAddress();
+        await ref
+            .read(activeAddressProvider.notifier)
+            .loadActiveAddress(throwOnError: true);
         ref.invalidate(savedAddressesProvider);
         await ref.read(cartProvider.notifier).refresh();
       } catch (error) {
@@ -196,6 +234,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    _authGeneration++;
     state = state.copyWith(isLoading: true);
     final repo = ref.read(authRepositoryProvider);
     String? errorMessage;

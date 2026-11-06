@@ -79,7 +79,12 @@ class ProductModel {
 
   String get cartUnitLabel {
     final configured = cartText.trim();
-    return configured.isNotEmpty ? configured : form.trim();
+    if (configured.isNotEmpty) {
+      final stripped = configured.replaceFirst(RegExp(r'^\d+\s*'), '');
+      if (stripped.isNotEmpty) return stripped;
+      return form.trim();
+    }
+    return form.trim();
   }
 
   List<int> get cartQuantityOptions {

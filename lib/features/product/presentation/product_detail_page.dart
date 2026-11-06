@@ -65,8 +65,8 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         activeLocationText: address == null
             ? 'Chasara, Fatullah'
             : '${address.area}, ${address.thana}',
-        cartItemCount: cart.totalItemCount,
-        cartTotalPrice: cart.grandTotal > 0 ? cart.grandTotal : 2170.0,
+        cartItemCount: cart.uniqueItemCount,
+        cartTotalPrice: cart.grandTotal,
         isAuthenticated: auth.status == AuthStatus.authenticated,
         onChangeLocationTap: () => DeliveryAddressesSheet.show(context),
         onSearchTap: () => context.pushNamed(RouteNames.search),
@@ -77,7 +77,42 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       body: productAsync.when(
         data: (product) {
           if (product == null) {
-            return const Center(child: Text('Product not found'));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.spaceLg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.search_off_rounded,
+                      size: 48,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceMd),
+                    Text(
+                      'Product not found',
+                      style: AppTypography.h3,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    Text(
+                      'Unable to find the requested product details.',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceLg),
+                    AppButton(
+                      label: 'Retry',
+                      onPressed: () => ref.invalidate(
+                        productDetailDataProvider(widget.productId),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           final quantityOptions = product.cartQuantityOptions;
           final selectedQuantity = quantityOptions.contains(_quantity)
@@ -247,9 +282,20 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       ),
                       initialValue: selectedQuantity,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(
+                          borderRadius: AppRadius.borderMd,
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.borderMd,
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.borderMd,
+                          borderSide: const BorderSide(color: AppColors.primary),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.spaceLg,
                           vertical: AppSpacing.spaceMd,
                         ),
@@ -275,14 +321,22 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     AppButton(
                       label: 'Add to Cart',
                       icon: Icons.shopping_cart_outlined,
-                      onPressed: () {
+                      onPressed: () async {
                         if (auth.status != AuthStatus.authenticated) {
                           context.goNamed(RouteNames.login);
                           return;
                         }
-                        ref
+                        await ref
                             .read(cartProvider.notifier)
                             .addToCart(product, quantity: selectedQuantity);
+                        if (!context.mounted) return;
+                        final cartError = ref.read(cartProvider).errorMessage;
+                        if (cartError != null) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(cartError)));
+                          return;
+                        }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('${product.name} added to cart!'),
@@ -345,24 +399,48 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
           );
         },
         loading: () => const ProductDetailSkeleton(),
-        error: (_, __) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Error loading product details'),
-              const SizedBox(height: AppSpacing.spaceSm),
-              TextButton(
-                onPressed: () =>
-                    ref.invalidate(productDetailDataProvider(widget.productId)),
-                child: const Text('Try again'),
-              ),
-            ],
+        error: (error, __) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.spaceLg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 48,
+                  color: AppColors.statusCancelledForeground,
+                ),
+                const SizedBox(height: AppSpacing.spaceMd),
+                Text(
+                  'Failed to load product details',
+                  style: AppTypography.h3,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.spaceSm),
+                Text(
+                  error.toString().contains('ApiException') || error.toString().contains('Exception')
+                      ? error.toString().replaceFirst(RegExp(r'^[A-Za-z]+Exception:?\s*'), '')
+                      : 'Please check your connection and try again.',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.spaceLg),
+                AppButton(
+                  label: 'Retry',
+                  onPressed: () => ref.invalidate(
+                    productDetailDataProvider(widget.productId),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: -1,
-        cartBadge: cart.totalItemCount,
+        cartBadge: cart.uniqueItemCount,
         orderBadge: 3,
         showAuthenticatedBadges: auth.status == AuthStatus.authenticated,
         onTap: (index) =>

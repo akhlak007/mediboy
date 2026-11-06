@@ -30,9 +30,10 @@ class CheckoutPage extends ConsumerStatefulWidget {
 
 class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String _priority = 'standard';
-  final bool _useWallet = false;
+  bool _useWallet = false;
   final _walletController = TextEditingController();
   String? _initializedCheckoutKey;
+  String? _initializedAddressId;
 
   @override
   void dispose() {
@@ -66,6 +67,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         cartDraft != null &&
         _initializedCheckoutKey != checkoutKey) {
       _initializedCheckoutKey = checkoutKey;
+      final mustRevalidatePharmacy =
+          _initializedAddressId != null && _initializedAddressId != address.id;
+      _initializedAddressId = address.id;
       _priority = cartDraft.priority;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -76,7 +80,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               address,
               cart.items,
               preferredPharmacyId: cartDraft.pharmacyId,
-              preferredPharmacy: cartDraft.pharmacy,
+              preferredPharmacy: mustRevalidatePharmacy
+                  ? null
+                  : cartDraft.pharmacy,
               selfPickup: selfPickup,
               priority: _priority,
             );
@@ -87,12 +93,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
 
     final deliveryFee = checkout.quote?.fee ?? 0;
+    final pharmacyTotal = checkout.selectedPharmacy?.offerTotal ?? 0;
     final walletAmount = _useWallet
         ? double.tryParse(_walletController.text) ?? 0.0
         : 0.0;
-    final total = (cart.subtotal + deliveryFee - walletAmount)
+    final grossTotal = pharmacyTotal + deliveryFee;
+    final dueAmount = (grossTotal - walletAmount)
         .clamp(0, double.infinity)
         .toDouble();
+    final savings = (cart.mrpTotal - pharmacyTotal)
+        .clamp(0, double.infinity)
+        .toDouble();
+    final walletError = _useWallet
+        ? ref.read(checkoutProvider.notifier).validateWalletAmount(walletAmount)
+        : null;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Confirm Order')),
@@ -202,8 +216,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                     const Divider(),
                     _SummaryRow(
-                      label: 'Items Total',
-                      value: CurrencyFormatter.format(cart.subtotal),
+                      label: 'Items Total (MRP)',
+                      value: CurrencyFormatter.format(cart.mrpTotal),
                     ),
                   ],
                 ),
@@ -309,8 +323,60 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     : _SelectedPharmacyDetails(
                         name: checkout.selectedPharmacy!.name,
                         address: checkout.selectedPharmacy!.address,
-                        pharmacyTotal: cart.subtotal,
+                        pharmacyTotal: checkout.selectedPharmacy!.offerTotal,
                       ),
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+              _SectionCard(
+                title: 'Wallet',
+                icon: Icons.account_balance_wallet_outlined,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Use wallet balance',
+                        style: AppTypography.bodyMedium,
+                      ),
+                      subtitle: Text(
+                        'Available: ${CurrencyFormatter.format(checkout.walletBalance)}',
+                        style: AppTypography.caption,
+                      ),
+                      value: _useWallet,
+                      onChanged:
+                          checkout.walletRules == null ||
+                              checkout.walletBalance <= 0
+                          ? null
+                          : (value) => setState(() {
+                              _useWallet = value;
+                              if (!value) _walletController.clear();
+                            }),
+                    ),
+                    if (_useWallet) ...[
+                      TextField(
+                        controller: _walletController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Wallet amount',
+                          prefixText: '৳',
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      if (walletError != null) ...[
+                        const SizedBox(height: AppSpacing.spaceXs),
+                        Text(
+                          walletError,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.statusCancelledForeground,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.spaceMd),
               _SectionCard(
@@ -343,9 +409,37 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 child: Column(
                   children: [
                     _SummaryRow(
-                      label: 'Items Total',
-                      value: CurrencyFormatter.format(cart.subtotal),
+                      label: 'Items Total (MRP)',
+                      value: CurrencyFormatter.format(cart.mrpTotal),
                     ),
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    _SummaryRow(
+                      label: 'Pharmacy Offer Total',
+                      value: CurrencyFormatter.format(pharmacyTotal),
+                    ),
+                    if (savings > 0) ...[
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.spaceSm,
+                            vertical: AppSpacing.spaceXs,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: AppColors.statusDeliveredBg,
+                            borderRadius: AppRadius.borderSm,
+                          ),
+                          child: Text(
+                            'Save ${CurrencyFormatter.format(savings)}',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.statusDeliveredForeground,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.spaceSm),
                     _SummaryRow(
                       label: checkout.isQuoting
@@ -363,13 +457,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     const Divider(height: AppSpacing.spaceXl),
                     _SummaryRow(
                       label: 'Gross Total',
-                      value: CurrencyFormatter.format(total),
+                      value: CurrencyFormatter.format(grossTotal),
                       emphasized: true,
                     ),
                     const SizedBox(height: AppSpacing.spaceSm),
                     _SummaryRow(
                       label: 'Due Amount',
-                      value: CurrencyFormatter.format(total),
+                      value: CurrencyFormatter.format(dueAmount),
                       emphasized: true,
                     ),
                     if (checkout.error != null) ...[
@@ -381,6 +475,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           color: AppColors.statusCancelledForeground,
                         ),
                       ),
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      OutlinedButton.icon(
+                        onPressed: () => _retryCheckout(address),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Retry'),
+                      ),
                     ],
                     const SizedBox(height: AppSpacing.spaceLg),
                     AppButton(
@@ -389,6 +489,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       onPressed:
                           checkout.isLoading ||
                               checkout.isQuoting ||
+                              checkout.error != null ||
+                              walletError != null ||
                               checkout.selectedPharmacy?.id !=
                                   cartDraft.pharmacyId
                           ? null
@@ -402,6 +504,22 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _retryCheckout(AddressModel address) async {
+    final cart = ref.read(cartProvider);
+    final draft = ref.read(cartCheckoutDraftProvider);
+    if (draft == null) return;
+    await ref
+        .read(checkoutProvider.notifier)
+        .initialize(
+          address,
+          cart.items,
+          preferredPharmacyId: draft.pharmacyId,
+          preferredPharmacy: draft.pharmacy,
+          selfPickup: draft.selfPickup,
+          priority: _priority,
+        );
   }
 
   Future<void> _placeOrder(AddressModel address, bool hasRx) async {
@@ -436,15 +554,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           prescriptions: prescriptions.selectedValues,
         );
     if (response == null || !mounted) return;
-    String? cartWarning;
-    try {
-      await ref.read(cartProvider.notifier).refresh();
-      if (ref.read(cartProvider).items.isNotEmpty) {
-        await ref.read(cartProvider.notifier).clearCart();
-      }
-    } catch (_) {
-      cartWarning = 'Order succeeded, but the cart could not be refreshed.';
-    }
+    await ref.read(cartProvider.notifier).refresh();
+    final cartWarning = ref.read(cartProvider).errorMessage == null
+        ? null
+        : 'Order succeeded, but the cart could not be refreshed. Retry from Cart.';
     ref.read(cartCheckoutDraftProvider.notifier).state = null;
     if (!mounted) return;
     ref.invalidate(allOrdersProvider);

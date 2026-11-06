@@ -11,9 +11,10 @@ String _cleanDisplayValue(String? value) =>
 
 class AddressCard extends StatelessWidget {
   final AddressModel address;
-  final VoidCallback onSelectActive;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onSelectActive;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final bool isBusy;
 
   const AddressCard({
     super.key,
@@ -21,6 +22,7 @@ class AddressCard extends StatelessWidget {
     required this.onSelectActive,
     required this.onEdit,
     required this.onDelete,
+    this.isBusy = false,
   });
 
   @override
@@ -41,7 +43,7 @@ class AddressCard extends StatelessWidget {
     final note = _cleanDisplayValue(address.extraInfo);
 
     return GestureDetector(
-      onTap: isActive ? null : onSelectActive,
+      onTap: isActive || isBusy ? null : onSelectActive,
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -124,37 +126,47 @@ class AddressCard extends StatelessWidget {
                           color: AppColors.statusDeliveredForeground,
                         ),
                       ),
-                    InkWell(
-                      onTap: onEdit,
-                      borderRadius: BorderRadius.circular(4),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 4,
+                    if (isBusy)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                        child: Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    InkWell(
-                      onTap: onDelete,
-                      borderRadius: BorderRadius.circular(4),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 4,
-                        ),
-                        child: Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                          color: AppColors.textSecondary,
+                      )
+                    else ...[
+                      InkWell(
+                        onTap: onEdit,
+                        borderRadius: BorderRadius.circular(4),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: onDelete,
+                        borderRadius: BorderRadius.circular(4),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],

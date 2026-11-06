@@ -87,6 +87,10 @@ class SearchPage extends ConsumerWidget {
                           await ref
                               .read(cartProvider.notifier)
                               .addToCart(detailedProduct);
+                          if (!context.mounted) return;
+                          if (ref.read(cartProvider).errorMessage != null) {
+                            _showCartError(context);
+                          }
                         } catch (_) {
                           if (!context.mounted) return;
                           ref.invalidate(productDetailDataProvider(product.id));
