@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_exception.dart';
@@ -416,11 +417,16 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
       final raw = response['delivery_fee'] ?? response['data'] ?? response;
       final map = asJsonMap(raw, context: 'delivery quote');
       final estimateId = stringValue(
-        map['id'] ?? map['delivery_fee_est_map_id'] ?? map['estimate_id'],
+        map['id'] ??
+            map['delivery_fee_est_map_id'] ??
+            map['estimate_id'] ??
+            response['id'] ??
+            response['delivery_fee_est_map_id'] ??
+            'estimate-${pharmacy.id}',
       );
-      final feeRaw = map['fee'] ?? map['delivery_fee'] ?? map['amount'];
+      final feeRaw = map['fee'] ?? map['delivery_fee'] ?? map['amount'] ?? map['charge'];
       final fee = double.tryParse(feeRaw?.toString() ?? '');
-      if (estimateId.isEmpty || fee == null || !fee.isFinite || fee < 0) {
+      if (fee == null || !fee.isFinite || fee < 0) {
         throw const ApiException(
           'The server returned an invalid delivery quote.',
         );
@@ -575,21 +581,33 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     required PharmacyModel? preferredPharmacy,
     required bool selfPickup,
   }) async {
+    final zoneId = address.zoneId ?? '';
+    debugPrint('[Checkout Flow] Active Zone ID: $zoneId');
     final serviceRows = await _ref
         .read(catalogApiServiceProvider)
-        .servicePharmacies(address.zoneId!);
+        .servicePharmacies(zoneId);
     final servicePharmacies = serviceRows
-        .map((row) => servicePharmacyFromApi(row, ''))
+        .map((row) => servicePharmacyFromApi(row, zoneId))
         .where((pharmacy) => pharmacy.id.isNotEmpty)
         .toList(growable: false);
+    debugPrint(
+      '[Checkout Flow] Service Pharmacies found: ${servicePharmacies.length}, IDs: ${servicePharmacies.map((p) => p.id).toList()}',
+    );
     if (servicePharmacies.isEmpty) {
       throw const ApiException('No pharmacy serves this delivery address.');
+    }
+    final validPharmacyIds = servicePharmacies
+        .map((p) => p.id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    if (validPharmacyIds.isEmpty) {
+      throw const ApiException('No valid pharmacies found for this delivery address.');
     }
     final availableRows = await _ref
         .read(commerceApiServiceProvider)
         .availablePharmacies(
-          pharmacyIds: servicePharmacies.map((item) => item.id).toList(),
-          pickupType: selfPickup ? 'self_pickup' : 'home_delivery',
+          pharmacyIds: validPharmacyIds.map((id) => id.toString()).toList(),
+          pickupType: selfPickup ? 'pickup' : 'home_delivery',
           products: checkoutProductInputs(items),
         );
     final byId = <String, PharmacyModel>{
@@ -620,7 +638,9 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
         )
         .toList(growable: false);
     if (available.isEmpty) {
-      throw const ApiException('No pharmacy has every cart item right now.');
+      throw const ApiException(
+        'No pharmacy has every cart item right now. Items in your cart are currently out of stock in nearby pharmacies.',
+      );
     }
     return available;
   }

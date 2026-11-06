@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/json_utils.dart';
@@ -13,10 +15,13 @@ class OrderProductInput {
     required this.requiresPrescription,
   });
 
-  Map<String, dynamic> toJson() => {
-    'product_id': int.tryParse(productId) ?? productId,
-    'quantity': quantity,
-  };
+  Map<String, dynamic> toJson() {
+    final parsed = int.tryParse(productId.trim());
+    return {
+      'product_id': parsed ?? (productId.trim().isNotEmpty ? productId.trim() : 0),
+      'quantity': quantity,
+    };
+  }
 }
 
 class PlaceOrderRequest {
@@ -164,16 +169,56 @@ class CommerceApiService {
     required String pickupType,
     required List<OrderProductInput> products,
   }) async {
+    final validPharmacyIds = pharmacyIds
+        .map((id) => int.tryParse(id.trim()) ?? (id.trim().isNotEmpty ? id.trim() : null))
+        .whereType<Object>()
+        .toList();
+
+    if (validPharmacyIds.isEmpty) {
+      debugPrint('[API #36] No pharmacy IDs provided. Returning empty.');
+      return const [];
+    }
+
+    final normalizedPickupType =
+        (pickupType == 'pickup' || pickupType == 'self_pickup')
+            ? 'pickup'
+            : 'home_delivery';
+
+    final orderProductPayload = products
+        .map((item) => item.toJson())
+        .where((item) {
+          final pid = item['product_id'];
+          final qty = item['quantity'];
+          final validPid = (pid is int && pid > 0) || (pid is String && pid.isNotEmpty);
+          return validPid && qty is int && qty > 0;
+        })
+        .toList();
+
+    final payload = {
+      'pharmacy_ids': validPharmacyIds,
+      'pickup_type': normalizedPickupType,
+      'order_product': orderProductPayload,
+    };
+
+    debugPrint('[API #36 Request] POST /user/item_available_pharmacies: $payload');
+
     final response = await _client.post(
       '/user/item_available_pharmacies',
-      data: {
-        'pharmacy_ids': pharmacyIds
-            .map((id) => int.tryParse(id) ?? id)
-            .toList(),
-        'pickup_type': pickupType,
-        'order_product': products.map((item) => item.toJson()).toList(),
-      },
+      data: payload,
     );
+
+    debugPrint('[API #36 Response] Raw response: ${response.data}');
+
+    final body = response.data;
+    if (body is Map) {
+      final success = body['success'];
+      final status = body['status'];
+      if (success == false || status == false) {
+        final message = body['message'] ?? body['error'] ?? 'No available pharmacies found.';
+        throw ApiException(message.toString());
+      }
+    }
+
     return _list(
       response.data,
       keys: const ['pharmacies', 'available_pharmacies', 'data'],
@@ -186,15 +231,18 @@ class CommerceApiService {
     required String dropZoneId,
     required List<OrderProductInput> products,
   }) async {
+    final payload = {
+      'pharmacy_id': int.tryParse(pharmacyId) ?? pharmacyId,
+      'pick_zone_id': int.tryParse(pickZoneId) ?? pickZoneId,
+      'drop_zone_id': int.tryParse(dropZoneId) ?? dropZoneId,
+      'order_product': products.map((item) => item.toJson()).toList(),
+    };
+    debugPrint('[API #37 Request] POST /user/delivery_fee_zone_to_zone: $payload');
     final response = await _client.post(
       '/user/delivery_fee_zone_to_zone',
-      data: {
-        'pharmacy_id': int.tryParse(pharmacyId) ?? pharmacyId,
-        'pick_zone_id': int.tryParse(pickZoneId) ?? pickZoneId,
-        'drop_zone_id': int.tryParse(dropZoneId) ?? dropZoneId,
-        'order_product': products.map((item) => item.toJson()).toList(),
-      },
+      data: payload,
     );
+    debugPrint('[API #37 Response] Raw response: ${response.data}');
     return asJsonMap(response.data, context: 'delivery fee');
   }
 
@@ -221,6 +269,7 @@ class CommerceApiService {
   }
 
   List<Map<String, dynamic>> _list(Object? body, {required List<String> keys}) {
+    if (body == null) return const [];
     Object? raw = body;
     if (body is Map) {
       for (final key in keys) {
@@ -239,9 +288,10 @@ class CommerceApiService {
         }
       }
     }
-    return asJsonList(
-      raw,
-      context: 'list',
-    ).map((item) => asJsonMap(item, context: 'item')).toList();
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) => asJsonMap(item, context: 'item'))
+        .toList();
   }
 }

@@ -14,12 +14,14 @@ class CartCheckoutDraft {
   final PharmacyModel pharmacy;
   final bool selfPickup;
   final String priority;
+  final double? deliveryFee;
 
   const CartCheckoutDraft({
     required this.pharmacyId,
     required this.pharmacy,
     required this.selfPickup,
     this.priority = 'standard',
+    this.deliveryFee,
   });
 }
 
