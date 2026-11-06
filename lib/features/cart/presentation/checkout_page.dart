@@ -109,19 +109,38 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     final deliveryFee = checkout.quote?.fee ?? 0;
     final pharmacyTotal = checkout.selectedPharmacy?.offerTotal ?? 0;
-    final walletAmount = _useWallet
-        ? double.tryParse(_walletController.text) ?? 0.0
-        : 0.0;
     final grossTotal = pharmacyTotal + deliveryFee;
-    final dueAmount = (grossTotal - walletAmount)
+    final walletRules = checkout.walletRules;
+    final minWalletAllowed = walletRules?.minimumUsage ?? 0.0;
+    final maxWalletAllowed = walletRules != null
+        ? [
+            walletRules.maximumUsage,
+            checkout.walletBalance,
+            grossTotal,
+          ].reduce((a, b) => a < b ? a : b)
+        : checkout.walletBalance;
+
+    final parsedWalletAmount = _useWallet
+        ? double.tryParse(_walletController.text.trim())
+        : null;
+    final walletAmount = parsedWalletAmount ?? 0.0;
+    final walletError = _useWallet
+        ? (_walletController.text.trim().isEmpty
+            ? 'Enter an amount between ${CurrencyFormatter.format(minWalletAllowed)} and ${CurrencyFormatter.format(maxWalletAllowed)}.'
+            : ref.read(checkoutProvider.notifier).validateWalletAmount(walletAmount))
+        : null;
+
+    final effectiveWalletDiscount =
+        (_useWallet && walletError == null && walletAmount > 0)
+            ? walletAmount
+            : 0.0;
+
+    final dueAmount = (grossTotal - effectiveWalletDiscount)
         .clamp(0, double.infinity)
         .toDouble();
     final savings = (cart.mrpTotal - pharmacyTotal)
         .clamp(0, double.infinity)
         .toDouble();
-    final walletError = _useWallet
-        ? ref.read(checkoutProvider.notifier).validateWalletAmount(walletAmount)
-        : null;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Confirm Order')),
@@ -359,30 +378,71 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         style: AppTypography.bodyMedium,
                       ),
                       subtitle: Text(
-                        'Available: ${CurrencyFormatter.format(checkout.walletBalance)}',
+                        'Available: ${CurrencyFormatter.format(checkout.walletBalance)}${walletRules != null ? ' (Min: ${CurrencyFormatter.format(minWalletAllowed)} · Max: ${CurrencyFormatter.format(maxWalletAllowed)})' : ''}',
                         style: AppTypography.caption,
                       ),
                       value: _useWallet,
                       onChanged:
                           checkout.walletRules == null ||
-                              checkout.walletBalance <= 0
+                              checkout.walletBalance <= 0 ||
+                              checkout.walletBalance < minWalletAllowed ||
+                              grossTotal < (walletRules?.minimumOrderAmount ?? 0)
                           ? null
                           : (value) => setState(() {
                               _useWallet = value;
-                              if (!value) _walletController.clear();
+                              if (value) {
+                                final initialAmount = maxWalletAllowed >= minWalletAllowed
+                                    ? maxWalletAllowed
+                                    : minWalletAllowed;
+                                _walletController.text =
+                                    initialAmount.toStringAsFixed(2);
+                              } else {
+                                _walletController.clear();
+                              }
                             }),
                     ),
                     if (_useWallet) ...[
-                      TextField(
-                        controller: _walletController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Wallet amount',
-                          prefixText: '৳',
-                        ),
-                        onChanged: (_) => setState(() {}),
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _walletController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: 'Wallet amount',
+                                prefixText: '৳ ',
+                                helperText:
+                                    'Range: ${CurrencyFormatter.format(minWalletAllowed)} – ${CurrencyFormatter.format(maxWalletAllowed)}',
+                                helperMaxLines: 1,
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.spaceSm),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: OutlinedButton(
+                              onPressed: () {
+                                setState(() {
+                                  _walletController.text =
+                                      maxWalletAllowed.toStringAsFixed(2);
+                                });
+                              },
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.spaceSm,
+                                  vertical: AppSpacing.spaceSm,
+                                ),
+                              ),
+                              child: const Text('Max'),
+                            ),
+                          ),
+                        ],
                       ),
                       if (walletError != null) ...[
                         const SizedBox(height: AppSpacing.spaceXs),
@@ -466,11 +526,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           : 'Delivery Fee',
                       value: CurrencyFormatter.format(deliveryFee),
                     ),
-                    if (walletAmount > 0) ...[
+                    if (effectiveWalletDiscount > 0) ...[
                       const SizedBox(height: AppSpacing.spaceSm),
                       _SummaryRow(
                         label: 'Wallet Discount',
-                        value: '- ${CurrencyFormatter.format(walletAmount)}',
+                        value:
+                            '- ${CurrencyFormatter.format(effectiveWalletDiscount)}',
                       ),
                     ],
                     const Divider(height: AppSpacing.spaceXl),

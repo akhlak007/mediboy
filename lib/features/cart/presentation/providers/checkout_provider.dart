@@ -42,7 +42,10 @@ class WalletRules {
   });
 
   factory WalletRules.fromApi(Map<String, dynamic> response) {
-    final nested = response['wallet_rule'] ?? response['data'] ?? response;
+    Object? nested = response['wallet_rule'] ?? response['data'] ?? response;
+    if (nested is List && nested.isNotEmpty) {
+      nested = nested.first;
+    }
     final map = asJsonMap(nested, context: 'wallet rules');
     final minimumOrderAmount = _readMoney(map, const [
       'min_order_amount',
@@ -50,6 +53,8 @@ class WalletRules {
       'min_order',
       'minimum_order',
       'order_minimum',
+      'min_order_total',
+      'minimum_order_total',
     ], fallback: 0.0);
     final minimumUsage = _readMoney(map, const [
       'min_wallet_use_amount',
@@ -57,6 +62,13 @@ class WalletRules {
       'minimum_wallet_usage',
       'minimum_wallet_amount',
       'min_wallet_amount',
+      'min_amount',
+      'minimum_amount',
+      'min_usage',
+      'minimum_usage',
+      'min_use_amount',
+      'min_use',
+      'min',
     ], fallback: 1.0);
     var maximumUsage = _readMoney(map, const [
       'max_wallet_use_amount',
@@ -64,11 +76,20 @@ class WalletRules {
       'maximum_wallet_usage',
       'maximum_wallet_amount',
       'max_wallet_amount',
+      'max_amount',
+      'maximum_amount',
+      'max_usage',
+      'maximum_usage',
+      'max_use_amount',
+      'max_use',
+      'max',
     ], fallback: 1000.0);
     final percentage = _readMoney(map, const [
       'max_wallet_use_percentage',
       'max_wallet_percentage',
       'wallet_percentage',
+      'max_percentage',
+      'percentage',
     ], fallback: 100.0);
     if (maximumUsage < minimumUsage) {
       maximumUsage = minimumUsage;
