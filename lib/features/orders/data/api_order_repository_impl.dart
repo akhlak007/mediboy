@@ -106,6 +106,26 @@ class ApiOrderRepositoryImpl implements OrderRepository {
     final created = DateTime.tryParse(
       stringValue(json['created_at'] ?? json['orderDate']),
     );
+    final paymentRaw = json['payment_method'] ??
+        json['paymentMethod'] ??
+        json['payment_type'] ??
+        json['paymentType'] ??
+        json['payment_mode'] ??
+        json['paymentMode'] ??
+        json['method'] ??
+        (json['payment'] is Map
+            ? (json['payment'] as Map)['method'] ??
+                (json['payment'] as Map)['payment_method']
+            : null) ??
+        (json['payment_details'] is Map
+            ? (json['payment_details'] as Map)['payment_method'] ??
+                (json['payment_details'] as Map)['method']
+            : null);
+    final deliveryRaw = json['pickup_type'] ??
+        json['delivery_method'] ??
+        json['deliveryMethod'] ??
+        deliveryJson['deliveryMethod'] ??
+        deliveryJson['pickup_type'];
     return OrderModel(
       serverId: _optionalString(json['id']),
       orderNumber: stringValue(
@@ -120,8 +140,10 @@ class ApiOrderRepositoryImpl implements OrderRepository {
           ? stringValue(json['time'])
           : DateFormat('hh:mm a').format(created.toLocal()),
       status: _status(json['status']),
-      paymentStatus: _paymentStatus(json['payment_status']),
-      paymentMethod: _payment(json['payment_method']),
+      paymentStatus: _paymentStatus(
+        json['payment_status'] ?? json['paymentStatus'],
+      ),
+      paymentMethod: _payment(paymentRaw),
       grandTotal: doubleValue(json['grand_total'] ?? json['grandTotal']),
       pharmacy: PharmacyModel(
         id: stringValue(pharmacyJson['id'] ?? json['pharmacy_id']),
@@ -143,11 +165,7 @@ class ApiOrderRepositoryImpl implements OrderRepository {
         deliveryJson['deliveryTo'] ?? json['customer_name'],
         fallback: 'Mediboy Customer',
       ),
-      deliveryMethod: _deliveryMethod(
-        json['pickup_type'] ??
-            json['delivery_method'] ??
-            deliveryJson['deliveryMethod'],
-      ),
+      deliveryMethod: _deliveryMethod(deliveryRaw),
       deliveryContact: stringValue(
         deliveryJson['deliveryContact'] ??
             json['delivery_contact'] ??
@@ -193,14 +211,11 @@ class ApiOrderRepositoryImpl implements OrderRepository {
             deliveryJson['delivery_code'],
       ),
       paymentMethodRaw: stringValue(
-        json['payment_method'] ?? json['paymentMethod'],
-        fallback: 'cod',
+        paymentRaw,
+        fallback: _payment(paymentRaw).label,
       ),
       deliveryMethodRaw: stringValue(
-        json['pickup_type'] ??
-            json['delivery_method'] ??
-            deliveryJson['deliveryMethod'] ??
-            deliveryJson['pickup_type'],
+        deliveryRaw,
         fallback: 'home_delivery',
       ),
       subtotal: _optionalMoney(

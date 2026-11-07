@@ -52,6 +52,7 @@ class MockOrderRepositoryImpl implements OrderRepository {
       status: OrderStatus.confirmed,
       paymentStatus: PaymentStatus.paid,
       paymentMethod: PaymentMethod.bKash,
+      paymentMethodRaw: 'bKash',
       grandTotal: 1250.00,
       pharmacy: _mediplus,
       items: [
@@ -69,6 +70,7 @@ class MockOrderRepositoryImpl implements OrderRepository {
       status: OrderStatus.onTheWay,
       paymentStatus: PaymentStatus.pending,
       paymentMethod: PaymentMethod.cashOnDelivery,
+      paymentMethodRaw: 'cod',
       grandTotal: 350.00,
       mrpTotal: 400,
       offerTotal: 80,
@@ -89,6 +91,7 @@ class MockOrderRepositoryImpl implements OrderRepository {
       status: OrderStatus.delivered,
       paymentStatus: PaymentStatus.paid,
       paymentMethod: PaymentMethod.nagad,
+      paymentMethodRaw: 'nagad',
       grandTotal: 2100.00,
       pharmacy: _mediplus,
       items: [
@@ -106,6 +109,7 @@ class MockOrderRepositoryImpl implements OrderRepository {
       status: OrderStatus.cancelled,
       paymentStatus: PaymentStatus.failed,
       paymentMethod: PaymentMethod.rocket,
+      paymentMethodRaw: 'rocket',
       grandTotal: 560.00,
       pharmacy: _mediplus,
       items: [OrderItemModel(product: _sergel, quantity: 2, unitPrice: 280.00)],

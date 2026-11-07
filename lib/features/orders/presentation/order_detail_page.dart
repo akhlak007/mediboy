@@ -302,9 +302,7 @@ class OrderDetailPage extends ConsumerWidget {
           _InfoBox(
             label: 'Method',
             child: Text(
-              order.paymentMethodRaw.isNotEmpty
-                  ? order.paymentMethodRaw.toUpperCase()
-                  : order.paymentMethod.name.toUpperCase(),
+              order.paymentMethodDisplay,
               style: AppTypography.bodyLarge.copyWith(
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
