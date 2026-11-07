@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
+import '../../../core/widgets/app_fetch_error_state.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_skeleton.dart';
 import '../../../core/widgets/order_card.dart';
@@ -20,17 +21,30 @@ import '../domain/models/order_model.dart';
 final orderFilterStatusProvider = StateProvider<OrderStatus?>((ref) => null);
 final orderSearchQueryProvider = StateProvider<String>((ref) => '');
 
+const webOrderStatusFilters = <(OrderStatus, String)>[
+  (OrderStatus.pending, 'Pending'),
+  (OrderStatus.confirmed, 'Confirmed'),
+  (OrderStatus.processing, 'Processing'),
+  (OrderStatus.onTheWay, 'On Way'),
+  (OrderStatus.delivered, 'Delivered'),
+  (OrderStatus.cancelled, 'Canceled'),
+];
+
 final allOrdersProvider = FutureProvider<List<OrderModel>>((ref) {
   return ref.watch(orderRepositoryProvider).getOrders();
 });
 
-final ordersListProvider = FutureProvider<List<OrderModel>>((ref) {
-  return ref
-      .watch(orderRepositoryProvider)
-      .getOrders(
-        filterStatus: ref.watch(orderFilterStatusProvider),
-        searchQuery: ref.watch(orderSearchQueryProvider),
-      );
+final ordersListProvider = FutureProvider<List<OrderModel>>((ref) async {
+  final allOrders = await ref.watch(allOrdersProvider.future);
+  final filterStatus = ref.watch(orderFilterStatusProvider);
+  final searchQuery = ref.watch(orderSearchQueryProvider).trim().toLowerCase();
+
+  return allOrders.where((order) {
+    if (filterStatus != null && order.status != filterStatus) return false;
+    if (searchQuery.isEmpty) return true;
+
+    return order.orderNumber.toLowerCase().contains(searchQuery);
+  }).toList();
 });
 
 class MyOrdersPage extends ConsumerStatefulWidget {
@@ -72,8 +86,11 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
 
   Future<void> _refresh() async {
     ref.invalidate(allOrdersProvider);
-    ref.invalidate(ordersListProvider);
-    await ref.read(ordersListProvider.future);
+    await ref.read(allOrdersProvider.future);
+  }
+
+  void _loadAgain() {
+    ref.invalidate(allOrdersProvider);
   }
 
   @override
@@ -81,7 +98,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     final selectedStatus = ref.watch(orderFilterStatusProvider);
     final ordersAsync = ref.watch(ordersListProvider);
     final allOrdersAsync = ref.watch(allOrdersProvider);
-    final allOrders = allOrdersAsync.valueOrNull ?? const [];
     final cartItems = ref.watch(cartProvider).uniqueItemCount;
     final isAuthenticated =
         ref.watch(authStateProvider).status == AuthStatus.authenticated;
@@ -317,8 +333,10 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                           child: OrderCardSkeleton(),
                         ),
                       ),
-                      error: (_, __) =>
-                          const Center(child: Text('Error loading orders')),
+                      error: (error, __) => AppFetchErrorState(
+                        message: error.toString(),
+                        onLoadAgain: _loadAgain,
+                      ),
                     ),
                   ),
                 ],
@@ -329,7 +347,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         bottomNavigationBar: MediboyBottomNav(
           currentIndex: 2,
           cartBadge: cartItems,
-          orderBadge: allOrders.length,
           showAuthenticatedBadges: isAuthenticated,
           onTap: (index) => _navigate(context, index, isAuthenticated),
         ),
@@ -622,15 +639,13 @@ class _OrderControls extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
               items: [
-                const DropdownMenuItem(value: null, child: Text('All Status')),
-                ...OrderStatus.values
-                    .where((status) => status != OrderStatus.onTheWay)
-                    .map(
-                      (status) => DropdownMenuItem(
-                        value: status,
-                        child: Text(status.label),
-                      ),
-                    ),
+                const DropdownMenuItem(value: null, child: Text('All Orders')),
+                ...webOrderStatusFilters.map(
+                  (filter) => DropdownMenuItem(
+                    value: filter.$1,
+                    child: Text(filter.$2),
+                  ),
+                ),
               ],
               onChanged: onStatusChanged,
             ),

@@ -45,8 +45,11 @@ class ApiOrderRepositoryImpl implements OrderRepository {
   Future<void> cancelOrder(String orderNumber) async {
     final order = await getOrderByNumber(orderNumber);
     if (order == null) throw const ApiException('Order not found.');
-    if (order.status != OrderStatus.pending) {
-      throw const ApiException('Only pending orders can be cancelled.');
+    if (order.status != OrderStatus.pending &&
+        order.status != OrderStatus.confirmed) {
+      throw const ApiException(
+        'Only pending or confirmed orders can be cancelled.',
+      );
     }
     await _commerce.cancelOrder(
       order.serverId ?? order.orderNumber.replaceFirst('#', ''),
@@ -94,6 +97,12 @@ class ApiOrderRepositoryImpl implements OrderRepository {
     final itemRows = json['order_items'] is List
         ? asJsonList(json['order_items'])
         : const <dynamic>[];
+    final items = itemRows.map((row) => _item(asJsonMap(row))).toList();
+    final assignedJson = json['assigned_delivery_person'] is Map
+        ? asJsonMap(json['assigned_delivery_person'])
+        : json['delivery_person'] is Map
+        ? asJsonMap(json['delivery_person'])
+        : const <String, dynamic>{};
     final created = DateTime.tryParse(
       stringValue(json['created_at'] ?? json['orderDate']),
     );
@@ -127,19 +136,67 @@ class ApiOrderRepositoryImpl implements OrderRepository {
         distanceKm: 0,
         imageUrl: pharmacyJson['pharmacy_cover_image_path']?.toString(),
       ),
-      items: itemRows.map((row) => _item(asJsonMap(row))).toList(),
+      items: items,
       customerName: stringValue(
         deliveryJson['deliveryTo'] ?? json['customer_name'],
         fallback: 'Mediboy Customer',
+      ),
+      deliveryMethod: _deliveryMethod(
+        json['pickup_type'] ??
+            json['delivery_method'] ??
+            deliveryJson['deliveryMethod'],
+      ),
+      deliveryContact: stringValue(
+        deliveryJson['deliveryContact'] ??
+            json['delivery_contact'] ??
+            json['contact_number'],
       ),
       deliveryAddress: stringValue(
         deliveryJson['deliveryAddress'] ?? json['delivery_address'],
       ),
       assignedDeliveryPerson: stringValue(
-        json['assigned_delivery_person'],
+        assignedJson['name'] ??
+            assignedJson['full_name'] ??
+            json['assigned_delivery_person_name'] ??
+            (assignedJson.isEmpty ? json['assigned_delivery_person'] : null),
         fallback: 'Not assigned',
       ),
+      mrpTotal: _optionalMoney(json['mrp_total'] ?? json['mrpTotal']),
+      offerTotal: doubleValue(
+        json['offer_total'] ?? json['offerTotal'] ?? json['discount_total'],
+      ),
+      deliveryFee: doubleValue(
+        json['delivery_fee'] ?? json['deliveryFee'] ?? json['delivery_charge'],
+      ),
+      requiredPrepaid: boolValue(
+        json['required_prepaid'] ?? json['requires_prepaid'],
+      ),
+      prepaidAmount: doubleValue(
+        json['prepaid_amount'] ?? json['paid_in_advance'],
+      ),
+      prepaidBalance: doubleValue(
+        json['prepaid_balance'] ??
+            json['outstanding_prepaid_balance'] ??
+            json['prepaid_due'],
+      ),
+      deliveryCode: stringValue(
+        json['delivery_code'] ?? deliveryJson['deliveryCode'],
+      ),
     );
+  }
+
+  double? _optionalMoney(Object? value) {
+    if (value == null) return null;
+    final parsed = double.tryParse(value.toString());
+    return parsed?.isFinite == true ? parsed : null;
+  }
+
+  String _deliveryMethod(Object? value) {
+    final normalized = stringValue(value).toLowerCase().replaceAll(' ', '_');
+    return switch (normalized) {
+      'pickup' || 'self_pickup' => 'Self Pickup',
+      _ => 'Home Delivery',
+    };
   }
 
   OrderItemModel _item(Map<String, dynamic> json) {
@@ -185,9 +242,7 @@ class ApiOrderRepositoryImpl implements OrderRepository {
     );
   }
 
-  OrderStatus _status(Object? value) => switch (stringValue(
-    value,
-  ).toLowerCase().replaceAll(' ', '_')) {
+  OrderStatus _status(Object? value) => switch (_normalizedEnum(value)) {
     'pending' => OrderStatus.pending,
     'confirmed' => OrderStatus.confirmed,
     'processing' => OrderStatus.processing,
@@ -203,7 +258,8 @@ class ApiOrderRepositoryImpl implements OrderRepository {
   };
 
   PaymentStatus _paymentStatus(Object? value) =>
-      switch (stringValue(value).toLowerCase()) {
+      switch (_normalizedEnum(value)) {
+        'pending' => PaymentStatus.pending,
         'paid' => PaymentStatus.paid,
         'partial' || 'partial_paid' => PaymentStatus.partial,
         'failed' => PaymentStatus.failed,
@@ -213,16 +269,22 @@ class ApiOrderRepositoryImpl implements OrderRepository {
         _ => PaymentStatus.pending,
       };
 
-  PaymentMethod _payment(Object? value) =>
-      switch (stringValue(value).toLowerCase()) {
-        'bkash' => PaymentMethod.bKash,
-        'nagad' => PaymentMethod.nagad,
-        'rocket' => PaymentMethod.rocket,
-        'card' || 'card_payment' => PaymentMethod.cardPayment,
-        'online' || 'online_payment' => PaymentMethod.online,
-        'cash' => PaymentMethod.cash,
-        _ => PaymentMethod.cashOnDelivery,
-      };
+  PaymentMethod _payment(Object? value) => switch (_normalizedEnum(value)) {
+    'bkash' => PaymentMethod.bKash,
+    'nagad' => PaymentMethod.nagad,
+    'rocket' => PaymentMethod.rocket,
+    'card' || 'card_payment' => PaymentMethod.cardPayment,
+    'online' || 'online_payment' => PaymentMethod.online,
+    'bank_transfer' => PaymentMethod.bankTransfer,
+    'prepaid' => PaymentMethod.prepaid,
+    'cod' || 'cash_on_delivery' => PaymentMethod.cashOnDelivery,
+    'cash' => PaymentMethod.cash,
+    _ => PaymentMethod.cashOnDelivery,
+  };
+
+  String _normalizedEnum(Object? value) => stringValue(
+    value,
+  ).trim().toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_');
 
   String? _optionalString(Object? value) {
     final result = stringValue(value).trim();

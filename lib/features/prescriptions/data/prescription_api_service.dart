@@ -143,6 +143,10 @@ class PrescriptionApiService {
         filePaths[index],
         filename: _fileName(filePaths[index]),
       );
+      fields['files[$index]'] = await MultipartFile.fromFile(
+        filePaths[index],
+        filename: _fileName(filePaths[index]),
+      );
     }
 
     return FormData.fromMap(fields);

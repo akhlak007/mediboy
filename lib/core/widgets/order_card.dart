@@ -20,11 +20,8 @@ class OrderCard extends StatelessWidget {
     this.onOrderAgain,
   });
 
-  bool get _isCancellable => const {
-    OrderStatus.pending,
-    OrderStatus.confirmed,
-    OrderStatus.processing,
-  }.contains(order.status);
+  bool get _isCancellable =>
+      const {OrderStatus.pending, OrderStatus.confirmed}.contains(order.status);
 
   bool get _isPrepaid =>
       order.paymentMethod != PaymentMethod.cashOnDelivery &&

@@ -65,3 +65,10 @@ class AppElevation {
     ),
   ];
 }
+
+class AppDimensions {
+  AppDimensions._();
+
+  /// Wide pharmacy cover images are rendered as banners without stretching.
+  static const double pharmacyCardImageAspectRatio = 3.0;
+}

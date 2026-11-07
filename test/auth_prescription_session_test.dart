@@ -49,7 +49,11 @@ void main() {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'mediboy-prescription-test-',
       );
-      addTearDown(() => temporaryDirectory.delete(recursive: true));
+      addTearDown(() async {
+        try {
+          await temporaryDirectory.delete(recursive: true);
+        } catch (_) {}
+      });
       final prescriptionFile = File(
         '${temporaryDirectory.path}${Platform.pathSeparator}doctor-rx.jpg',
       );

@@ -188,7 +188,7 @@ class StatusSummarySkeleton extends StatelessWidget {
   }
 }
 
-/// Skeleton matching `_OrderControls` (Search bar + All Status filter).
+/// Skeleton matching `_OrderControls` (Search bar + All Orders filter).
 class OrderControlsSkeleton extends StatelessWidget {
   const OrderControlsSkeleton({super.key});
 

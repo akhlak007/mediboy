@@ -441,7 +441,6 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: -1,
         cartBadge: cart.uniqueItemCount,
-        orderBadge: 3,
         showAuthenticatedBadges: auth.status == AuthStatus.authenticated,
         onTap: (index) =>
             _navigate(context, index, auth.status == AuthStatus.authenticated),

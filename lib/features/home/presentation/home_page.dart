@@ -112,7 +112,6 @@ class HomePage extends ConsumerWidget {
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: 0,
         cartBadge: cart.uniqueItemCount,
-        orderBadge: 3,
         showAuthenticatedBadges: auth.status == AuthStatus.authenticated,
         onTap: (index) =>
             _navigate(context, index, auth.status == AuthStatus.authenticated),

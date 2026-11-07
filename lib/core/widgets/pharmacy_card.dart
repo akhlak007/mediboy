@@ -32,13 +32,15 @@ class PharmacyCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             // Store Banner Image
-            AppImage(
-              imageUrl: pharmacy.imageUrl,
-              height: 96,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              borderRadius: AppRadius.borderMd,
-              fallbackIcon: Icons.storefront_rounded,
+            AspectRatio(
+              aspectRatio: AppDimensions.pharmacyCardImageAspectRatio,
+              child: AppImage(
+                imageUrl: pharmacy.imageUrl,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                borderRadius: AppRadius.borderMd,
+                fallbackIcon: Icons.storefront_rounded,
+              ),
             ),
             const SizedBox(height: AppSpacing.spaceSm),
             // Top Row: Name + Rating

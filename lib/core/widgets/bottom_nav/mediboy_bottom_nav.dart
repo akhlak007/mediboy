@@ -10,7 +10,6 @@ class MediboyBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final int cartBadge;
-  final int orderBadge;
   final bool showAuthenticatedBadges;
 
   const MediboyBottomNav({
@@ -18,7 +17,6 @@ class MediboyBottomNav extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     this.cartBadge = 3,
-    this.orderBadge = 3,
     this.showAuthenticatedBadges = true,
   });
 
@@ -57,11 +55,7 @@ class MediboyBottomNav extends StatelessWidget {
         'icon': Icons.shopping_cart_outlined,
         'badge': showAuthenticatedBadges ? cartBadge : 0,
       },
-      {
-        'label': 'Order',
-        'icon': Icons.assignment_outlined,
-        'badge': showAuthenticatedBadges ? orderBadge : 0,
-      },
+      {'label': 'Order', 'icon': Icons.assignment_outlined, 'badge': 0},
       {'label': 'Offers', 'icon': Icons.local_offer_outlined, 'badge': 0},
       {
         'label': showAuthenticatedBadges ? 'Profile' : 'Sign In',

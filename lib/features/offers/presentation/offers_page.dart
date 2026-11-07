@@ -11,7 +11,6 @@ import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../../core/widgets/buttons/app_button.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
-import '../../orders/presentation/my_orders_page.dart';
 
 class OffersPage extends ConsumerStatefulWidget {
   const OffersPage({super.key});
@@ -51,7 +50,6 @@ class _OffersPageState extends ConsumerState<OffersPage> {
     final auth = ref.watch(authStateProvider);
     final isAuthenticated = auth.status == AuthStatus.authenticated;
     final cartItems = ref.watch(cartProvider).uniqueItemCount;
-    final allOrders = ref.watch(allOrdersProvider).valueOrNull ?? const [];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -140,7 +138,6 @@ class _OffersPageState extends ConsumerState<OffersPage> {
         bottomNavigationBar: MediboyBottomNav(
           currentIndex: 3,
           cartBadge: cartItems,
-          orderBadge: allOrders.length,
           showAuthenticatedBadges: isAuthenticated,
           onTap: (index) => _navigate(context, index, isAuthenticated),
         ),

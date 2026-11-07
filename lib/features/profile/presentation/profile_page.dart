@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/router/route_names.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -118,7 +121,14 @@ class ProfilePage extends ConsumerWidget {
                     const SizedBox(height: 12),
                     const _OrdersSummary(),
                     const SizedBox(height: 12),
-                    _MenuCard(context: context),
+                    _MenuCard(
+                      onChangePassword: () => AppModalSheet.show<void>(
+                        context: context,
+                        title: 'Change Password',
+                        child: const _ChangePasswordForm(),
+                      ),
+                      onSupport: () => _openWhatsAppSupport(context),
+                    ),
                   ],
                 ),
               ),
@@ -129,7 +139,6 @@ class ProfilePage extends ConsumerWidget {
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: 4,
         cartBadge: 3,
-        orderBadge: 3,
         onTap: (index) => _navigate(context, index),
       ),
     );
@@ -653,40 +662,38 @@ class _OrdersSummary extends StatelessWidget {
 }
 
 class _MenuCard extends StatelessWidget {
-  const _MenuCard({required this.context});
-  final BuildContext context;
+  const _MenuCard({required this.onChangePassword, required this.onSupport});
+
+  final VoidCallback onChangePassword;
+  final VoidCallback onSupport;
+
   @override
   Widget build(BuildContext context) {
     final items = [
       (
         'My Prescriptions',
         Icons.receipt_long_outlined,
-        RouteNames.prescriptions,
         Colors.blue,
+        () => context.pushNamed(RouteNames.prescriptions),
       ),
       (
         'Change Password',
         Icons.lock_outline_rounded,
-        RouteNames.login,
         Colors.redAccent,
+        onChangePassword,
       ),
       (
         'Notifications',
         Icons.notifications_none_rounded,
-        RouteNames.notifications,
         Colors.lightBlue,
+        () => context.pushNamed(RouteNames.notifications),
       ),
-      (
-        'Help & Support',
-        Icons.help_outline_rounded,
-        RouteNames.support,
-        Colors.green,
-      ),
+      ('Help & Support', Icons.help_outline_rounded, Colors.green, onSupport),
       (
         'About Mediboy',
         Icons.info_outline_rounded,
-        RouteNames.about,
         Colors.blue,
+        () => context.pushNamed(RouteNames.about),
       ),
     ];
     return _Card(
@@ -699,7 +706,7 @@ class _MenuCard extends StatelessWidget {
                 child: ListTile(
                   dense: true,
                   visualDensity: const VisualDensity(vertical: -3),
-                  leading: Icon(item.$2, color: item.$4, size: 19),
+                  leading: Icon(item.$2, color: item.$3, size: 19),
                   title: Text(
                     item.$1,
                     style: AppTypography.bodySmall.copyWith(
@@ -711,7 +718,7 @@ class _MenuCard extends StatelessWidget {
                     size: 17,
                     color: AppColors.textMuted,
                   ),
-                  onTap: () => this.context.pushNamed(item.$3),
+                  onTap: item.$4,
                 ),
               ),
             )
@@ -742,5 +749,155 @@ class _Card extends StatelessWidget {
       ],
     ),
     child: child,
+  );
+}
+
+class _ChangePasswordForm extends ConsumerStatefulWidget {
+  const _ChangePasswordForm();
+
+  @override
+  ConsumerState<_ChangePasswordForm> createState() =>
+      _ChangePasswordFormState();
+}
+
+class _ChangePasswordFormState extends ConsumerState<_ChangePasswordForm> {
+  final _currentPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  bool _obscureCurrent = true;
+  bool _obscureNew = true;
+  bool _isSaving = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final currentPassword = _currentPasswordController.text;
+    final newPassword = _newPasswordController.text;
+    if (currentPassword.isEmpty || newPassword.length < 6) {
+      setState(() {
+        _errorMessage =
+            'Enter your current password and a new password of at least 6 characters.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref
+          .read(accountApiServiceProvider)
+          .updatePassword(
+            currentPassword: currentPassword,
+            newPassword: newPassword,
+          );
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Password changed successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorMessage = error is ApiException
+            ? error.message
+            : 'Unable to change your password. Please try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Use your current password to secure this account update.',
+          style: AppTypography.bodySmall,
+        ),
+        const SizedBox(height: AppSpacing.spaceLg),
+        AppTextField(
+          label: 'Current Password',
+          controller: _currentPasswordController,
+          obscureText: _obscureCurrent,
+          enabled: !_isSaving,
+          prefixIcon: const Icon(Icons.lock_outline_rounded),
+          suffixIcon: IconButton(
+            tooltip: _obscureCurrent
+                ? 'Show current password'
+                : 'Hide current password',
+            onPressed: _isSaving
+                ? null
+                : () => setState(() => _obscureCurrent = !_obscureCurrent),
+            icon: Icon(
+              _obscureCurrent
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.spaceMd),
+        AppTextField(
+          label: 'New Password',
+          controller: _newPasswordController,
+          obscureText: _obscureNew,
+          enabled: !_isSaving,
+          prefixIcon: const Icon(Icons.password_rounded),
+          suffixIcon: IconButton(
+            tooltip: _obscureNew ? 'Show new password' : 'Hide new password',
+            onPressed: _isSaving
+                ? null
+                : () => setState(() => _obscureNew = !_obscureNew),
+            icon: Icon(
+              _obscureNew
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+            ),
+          ),
+        ),
+        if (_errorMessage != null) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          Text(
+            _errorMessage!,
+            style: AppTypography.caption.copyWith(
+              color: AppColors.statusCancelledForeground,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.spaceLg),
+        AppButton(
+          label: 'Update Password',
+          isLoading: _isSaving,
+          onPressed: _isSaving ? null : _submit,
+        ),
+      ],
+    );
+  }
+}
+
+const _whatsAppSupportUrl =
+    'https://api.whatsapp.com/send/?phone=8801616815056&text&type=phone_number&app_absent=0';
+
+Future<void> _openWhatsAppSupport(BuildContext context) async {
+  try {
+    final opened = await launchUrl(
+      Uri.parse(_whatsAppSupportUrl),
+      mode: LaunchMode.externalApplication,
+    );
+    if (opened || !context.mounted) return;
+  } catch (_) {
+    if (!context.mounted) return;
+  }
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Unable to open WhatsApp support.')),
   );
 }

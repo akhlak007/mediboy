@@ -200,6 +200,27 @@ void main() {
     },
   );
 
+  test(
+    'authenticated password update uses the existing API contract',
+    () async {
+      final stub = _StubInterceptor((_) => {'success': true});
+      final service = AccountApiService(
+        _client(_MemoryTokenStore('api-token'), stub),
+      );
+
+      await service.updatePassword(
+        currentPassword: 'current-secret',
+        newPassword: 'new-secret',
+      );
+
+      expect(stub.requests.single.path, '/update_password');
+      expect(stub.requests.single.data, {
+        'current_passowrd': 'current-secret',
+        'new_passowrd': 'new-secret',
+      });
+    },
+  );
+
   test('failed login bootstrap clears the newly issued token', () async {
     final tokenStore = _MemoryTokenStore();
     final stub = _StubInterceptor((request) {
@@ -529,6 +550,14 @@ void main() {
 
       final form = stub.requests.single.data as FormData;
       expect(form.files.single.key, 'Files[0]');
+
+      await service.uploadAndSelect([small.path]);
+
+      final checkoutForm = stub.requests.last.data as FormData;
+      expect(
+        checkoutForm.files.map((entry) => entry.key),
+        contains('files[0]'),
+      );
 
       final large = File('${directory.path}/too-large.pdf');
       await large.open(mode: FileMode.write).then((file) async {
@@ -1048,12 +1077,57 @@ void main() {
     expect(state.quote?.dropZoneId, '6');
   });
 
-  test('cancellation sends server ID only for pending orders', () async {
+  test(
+    'cancellation sends server ID for pending and confirmed orders',
+    () async {
+      for (final status in ['pending', 'confirmed']) {
+        final stub = _StubInterceptor((request) {
+          if (request.path == '/my_orders') {
+            return {
+              'orders': {
+                'data': [_orderJson(status: status)],
+              },
+            };
+          }
+          return {'success': true};
+        });
+        final repository = ApiOrderRepositoryImpl(
+          commerce: CommerceApiService(
+            _client(_MemoryTokenStore('token'), stub),
+          ),
+        );
+
+        await repository.cancelOrder('654677');
+
+        expect(stub.requests.last.path, '/cancel_order');
+        expect(stub.requests.last.data['order_id'], '26');
+      }
+    },
+  );
+
+  test('order details map web summary, delivery, and payment fields', () async {
     final stub = _StubInterceptor((request) {
       if (request.path == '/my_orders') {
         return {
           'orders': {
-            'data': [_orderJson(status: 'pending')],
+            'data': [
+              {
+                ..._orderJson(status: 'confirmed'),
+                'pickup_type': 'home_delivery',
+                'mrp_total': '250.00',
+                'offer_total': '25.00',
+                'delivery_fee': '30.00',
+                'required_prepaid': true,
+                'prepaid_amount': '50.00',
+                'delivery_code': '7788',
+                'assigned_delivery_person': {'name': 'Rider One'},
+                'delivery_to': {
+                  'deliveryTo': 'Test User',
+                  'deliveryContact': '01700000000',
+                  'deliveryAddress': 'Test Address',
+                },
+              },
+            ],
           },
         };
       }
@@ -1063,10 +1137,62 @@ void main() {
       commerce: CommerceApiService(_client(_MemoryTokenStore('token'), stub)),
     );
 
-    await repository.cancelOrder('654677');
+    final order = await repository.getOrderByNumber('654677');
 
-    expect(stub.requests.last.path, '/cancel_order');
-    expect(stub.requests.last.data['order_id'], '26');
+    expect(order, isNotNull);
+    expect(order!.deliveryMethod, 'Home Delivery');
+    expect(order.deliveryContact, '01700000000');
+    expect(order.assignedDeliveryPerson, 'Rider One');
+    expect(order.mrpTotal, 250);
+    expect(order.offerTotal, 25);
+    expect(order.deliveryFee, 30);
+    expect(order.requiredPrepaid, isTrue);
+    expect(order.prepaidAmount, 50);
+    expect(order.prepaidBalance, 0);
+    expect(order.deliveryCode, '7788');
+  });
+
+  test('order payment method and status variants are normalized', () async {
+    Future<OrderModel> load(String method, String paymentStatus) async {
+      final stub = _StubInterceptor(
+        (_) => {
+          'orders': {
+            'data': [
+              {
+                ..._orderJson(status: 'confirmed'),
+                'payment_method': method,
+                'payment_status': paymentStatus,
+              },
+            ],
+          },
+        },
+      );
+      final repository = ApiOrderRepositoryImpl(
+        commerce: CommerceApiService(_client(_MemoryTokenStore('token'), stub)),
+      );
+      return (await repository.getOrderByNumber('654677'))!;
+    }
+
+    expect(
+      (await load('bank-transfer', 'partial paid')).paymentMethod,
+      PaymentMethod.bankTransfer,
+    );
+    expect(
+      (await load('bank-transfer', 'partial paid')).paymentStatus,
+      PaymentStatus.partial,
+    );
+    expect(
+      (await load('prepaid', 'chargeback')).paymentMethod,
+      PaymentMethod.prepaid,
+    );
+    expect(
+      (await load('cash on delivery', 'canceled')).paymentMethod,
+      PaymentMethod.cashOnDelivery,
+    );
+    expect(
+      (await load('cash on delivery', 'canceled')).paymentStatus,
+      PaymentStatus.cancelled,
+    );
   });
 
   test('non-pending and unknown order statuses cannot be cancelled', () async {

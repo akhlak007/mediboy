@@ -37,7 +37,7 @@ enum PaymentStatus {
 enum PaymentMethod {
   cashOnDelivery('COD'),
   cash('COD'),
-  online('Online Payment'),
+  online('Online'),
   bKash('bKash'),
   nagad('Nagad'),
   rocket('Rocket'),
@@ -78,12 +78,15 @@ class OrderModel {
   final PharmacyModel pharmacy;
   final List<OrderItemModel> items;
   final String customerName;
+  final String deliveryMethod;
+  final String deliveryContact;
   final String deliveryAddress;
   final String assignedDeliveryPerson;
   final double? mrpTotal;
   final double offerTotal;
   final double deliveryFee;
   final bool requiredPrepaid;
+  final double prepaidAmount;
   final double prepaidBalance;
   final String deliveryCode;
 
@@ -99,17 +102,20 @@ class OrderModel {
     required this.pharmacy,
     required this.items,
     this.customerName = 'Mediboy Customer',
+    this.deliveryMethod = 'Home Delivery',
+    this.deliveryContact = '',
     this.deliveryAddress = 'Chasara, Narayanganj',
     this.assignedDeliveryPerson = 'Not assigned',
     this.mrpTotal,
     this.offerTotal = 0,
     this.deliveryFee = 0,
     this.requiredPrepaid = false,
+    this.prepaidAmount = 0,
     this.prepaidBalance = 0,
     this.deliveryCode = '',
   });
 
-  int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
+  int get itemCount => items.length;
 
   double get resolvedMrpTotal =>
       mrpTotal ??
@@ -136,12 +142,15 @@ class OrderModel {
     pharmacy: pharmacy,
     items: items,
     customerName: customerName,
+    deliveryMethod: deliveryMethod,
+    deliveryContact: deliveryContact,
     deliveryAddress: deliveryAddress,
     assignedDeliveryPerson: assignedDeliveryPerson,
     mrpTotal: mrpTotal,
     offerTotal: offerTotal,
     deliveryFee: deliveryFee,
     requiredPrepaid: requiredPrepaid ?? this.requiredPrepaid,
+    prepaidAmount: prepaidAmount,
     prepaidBalance: prepaidBalance ?? this.prepaidBalance,
     deliveryCode: deliveryCode,
   );

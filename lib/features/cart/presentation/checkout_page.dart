@@ -126,14 +126,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final walletAmount = parsedWalletAmount ?? 0.0;
     final walletError = _useWallet
         ? (_walletController.text.trim().isEmpty
-            ? 'Enter an amount between ${CurrencyFormatter.format(minWalletAllowed)} and ${CurrencyFormatter.format(maxWalletAllowed)}.'
-            : ref.read(checkoutProvider.notifier).validateWalletAmount(walletAmount))
+              ? 'Enter an amount between ${CurrencyFormatter.format(minWalletAllowed)} and ${CurrencyFormatter.format(maxWalletAllowed)}.'
+              : ref
+                    .read(checkoutProvider.notifier)
+                    .validateWalletAmount(walletAmount))
         : null;
 
     final effectiveWalletDiscount =
         (_useWallet && walletError == null && walletAmount > 0)
-            ? walletAmount
-            : 0.0;
+        ? walletAmount
+        : 0.0;
 
     final dueAmount = (grossTotal - effectiveWalletDiscount)
         .clamp(0, double.infinity)
@@ -220,8 +222,26 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                     ),
                                   ),
                                   Text(
-                                    'Qty: ${item.quantity}',
+                                    'Strength: ${item.product.strength}',
                                     style: AppTypography.caption,
+                                  ),
+                                  Text(
+                                    'Type: ${item.product.form}',
+                                    style: AppTypography.caption,
+                                  ),
+                                  Text(
+                                    'Unit MRP: ${CurrencyFormatter.format(item.product.mrp)}',
+                                    style: AppTypography.caption,
+                                  ),
+                                  Text(
+                                    'Quantity: ${item.quantity}',
+                                    style: AppTypography.caption,
+                                  ),
+                                  Text(
+                                    'Total: ${CurrencyFormatter.format(item.product.mrp * item.quantity)}',
+                                    style: AppTypography.bodyMedium.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -239,12 +259,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                   ),
                                 ),
                               ),
-                            Text(
-                              CurrencyFormatter.format(item.totalPrice),
-                              style: AppTypography.bodyMedium.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -408,21 +422,30 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           checkout.walletRules == null ||
                               checkout.walletBalance <= 0 ||
                               checkout.walletBalance < minWalletAllowed ||
-                              grossTotal < (walletRules?.minimumOrderAmount ?? 0)
+                              grossTotal <
+                                  (walletRules?.minimumOrderAmount ?? 0)
                           ? null
                           : (value) => setState(() {
                               _useWallet = value;
                               if (value) {
-                                final initialAmount = maxWalletAllowed >= minWalletAllowed
+                                final initialAmount =
+                                    maxWalletAllowed >= minWalletAllowed
                                     ? maxWalletAllowed
                                     : minWalletAllowed;
-                                _walletController.text =
-                                    initialAmount.toStringAsFixed(2);
+                                _walletController.text = initialAmount
+                                    .toStringAsFixed(2);
                               } else {
                                 _walletController.clear();
                               }
                             }),
                     ),
+                    if (walletRules != null) ...[
+                      const SizedBox(height: AppSpacing.spaceXs),
+                      Text(
+                        'Wallet available for orders of at least ${CurrencyFormatter.format(walletRules.minimumOrderAmount)}.',
+                        style: AppTypography.caption,
+                      ),
+                    ],
                     if (_useWallet) ...[
                       const SizedBox(height: AppSpacing.spaceSm),
                       Row(
@@ -433,8 +456,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                               controller: _walletController,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
+                                    decimal: true,
+                                  ),
                               decoration: InputDecoration(
                                 labelText: 'Wallet amount',
                                 prefixText: '৳ ',
@@ -451,8 +474,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             child: OutlinedButton(
                               onPressed: () {
                                 setState(() {
-                                  _walletController.text =
-                                      maxWalletAllowed.toStringAsFixed(2);
+                                  _walletController.text = maxWalletAllowed
+                                      .toStringAsFixed(2);
                                 });
                               },
                               style: OutlinedButton.styleFrom(
@@ -493,7 +516,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       ),
                     const ButtonSegment(
                       value: PaymentMethod.online,
-                      label: Text('Online Payment'),
+                      label: Text('Online'),
                       icon: Icon(Icons.credit_card_outlined),
                     ),
                   ],
@@ -721,11 +744,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         _showError('Prescription files must be JPG, JPEG, PNG, or PDF.');
         return false;
       }
-      if (file.path != null && file.path!.isNotEmpty && await File(file.path!).exists()) {
+      if (file.path != null &&
+          file.path!.isNotEmpty &&
+          await File(file.path!).exists()) {
         paths.add(file.path!);
       } else if (file.bytes != null) {
         final sanitized = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-        final tempFile = File('${tempDir.path}/rx_${DateTime.now().microsecondsSinceEpoch}_$sanitized');
+        final tempFile = File(
+          '${tempDir.path}/rx_${DateTime.now().microsecondsSinceEpoch}_$sanitized',
+        );
         await tempFile.writeAsBytes(file.bytes!);
         paths.add(tempFile.path);
       }
@@ -887,9 +914,11 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
           ),
           itemBuilder: (context, index) {
             final item = state.items[index];
-            final selected = state.selectedIds.contains(item.id) ||
+            final selected =
+                state.selectedIds.contains(item.id) ||
                 state.selectedUploadValues.contains(item.selectionValue);
-            final source = item.displayImageUrl ?? item.fileUrl ?? item.fileName;
+            final source =
+                item.displayImageUrl ?? item.fileUrl ?? item.fileName;
             final isPdf = source
                 .toLowerCase()
                 .split('?')
@@ -903,8 +932,8 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
                 onTap: state.isBusy
                     ? null
                     : () => ref
-                        .read(prescriptionProvider.notifier)
-                        .toggle(item.id),
+                          .read(prescriptionProvider.notifier)
+                          .toggle(item.id),
                 child: Container(
                   key: Key('existing-prescription-card-${item.id}'),
                   padding: const EdgeInsets.all(AppSpacing.spaceSm),
@@ -927,7 +956,9 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
                                 ),
                               )
                             : AppImage(
-                                key: Key('existing-prescription-image-${item.id}'),
+                                key: Key(
+                                  'existing-prescription-image-${item.id}',
+                                ),
                                 imageUrl: item.displayImageUrl,
                                 width: double.infinity,
                                 height: double.infinity,
@@ -951,8 +982,8 @@ class _ExistingPrescriptionSelector extends ConsumerWidget {
                           onPressed: state.isBusy
                               ? null
                               : () => ref
-                                  .read(prescriptionProvider.notifier)
-                                  .toggle(item.id),
+                                    .read(prescriptionProvider.notifier)
+                                    .toggle(item.id),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: selected
                                 ? AppColors.primary
@@ -1072,10 +1103,7 @@ class _SelectedPrescriptionFiles extends StatelessWidget {
   final List<String> values;
   final ValueChanged<String>? onRemove;
 
-  const _SelectedPrescriptionFiles({
-    required this.values,
-    this.onRemove,
-  });
+  const _SelectedPrescriptionFiles({required this.values, this.onRemove});
 
   @override
   Widget build(BuildContext context) {

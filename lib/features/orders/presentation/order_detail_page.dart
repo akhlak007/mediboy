@@ -6,6 +6,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/buttons/app_button.dart';
+import '../../../core/widgets/app_fetch_error_state.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/status_stepper.dart';
 import '../../../core/widgets/pharmacy_card.dart';
@@ -70,6 +71,8 @@ class OrderDetailPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text('Order Summary', style: AppTypography.h4),
+                const SizedBox(height: AppSpacing.spaceSm),
                 // Header Info Box
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.spaceLg),
@@ -123,7 +126,7 @@ class OrderDetailPage extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.spaceXl),
 
                 // Pharmacy Info
-                Text('Pharmacy Details', style: AppTypography.h4),
+                Text('Pharmacy Information', style: AppTypography.h4),
                 const SizedBox(height: AppSpacing.spaceSm),
                 SizedBox(
                   width: double.infinity,
@@ -131,7 +134,8 @@ class OrderDetailPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.spaceXl),
 
-                // Payment Info Card
+                Text('Delivery Details', style: AppTypography.h4),
+                const SizedBox(height: AppSpacing.spaceSm),
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.spaceLg),
                   decoration: const BoxDecoration(
@@ -143,26 +147,35 @@ class OrderDetailPage extends ConsumerWidget {
                   ),
                   child: Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Payment Method',
-                            style: AppTypography.bodyMedium,
-                          ),
-                          StatusPill.fromPaymentMethod(order.paymentMethod),
-                        ],
+                      _DetailRow(label: 'Customer', value: order.customerName),
+                      const SizedBox(height: AppSpacing.spaceMd),
+                      _DetailRow(
+                        label: 'Delivery Method',
+                        value: order.deliveryMethod,
+                      ),
+                      if (order.deliveryContact.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.spaceMd),
+                        _DetailRow(
+                          label: 'Contact Number',
+                          value: order.deliveryContact,
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.spaceMd),
+                      _DetailRow(
+                        label: 'Delivery Address',
+                        value: order.deliveryAddress,
                       ),
                       const SizedBox(height: AppSpacing.spaceMd),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Payment Status',
-                            style: AppTypography.bodyMedium,
-                          ),
-                          StatusPill.fromPaymentStatus(order.paymentStatus),
-                        ],
+                      _DetailRow(
+                        label: 'Delivery Person',
+                        value: order.assignedDeliveryPerson,
+                      ),
+                      const SizedBox(height: AppSpacing.spaceMd),
+                      _DetailRow(
+                        label: 'Delivery Code',
+                        value: order.deliveryCode.isEmpty
+                            ? 'Not available'
+                            : order.deliveryCode,
                       ),
                     ],
                   ),
@@ -257,22 +270,57 @@ class OrderDetailPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.spaceXl),
 
-                // Grand Total Box
+                Text('Payment Breakdown / History', style: AppTypography.h4),
+                const SizedBox(height: AppSpacing.spaceSm),
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.spaceLg),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
+                  decoration: const BoxDecoration(
+                    color: AppColors.surface,
                     borderRadius: AppRadius.borderLg,
+                    border: Border.fromBorderSide(
+                      BorderSide(color: AppColors.border),
+                    ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
                     children: [
-                      Text('Grand Total', style: AppTypography.h3),
-                      Text(
-                        CurrencyFormatter.format(order.grandTotal),
-                        style: AppTypography.h2.copyWith(
-                          color: AppColors.primary,
+                      _DetailRow(
+                        label: 'Payment Method',
+                        trailing: StatusPill.fromPaymentMethod(
+                          order.paymentMethod,
                         ),
+                      ),
+                      const SizedBox(height: AppSpacing.spaceMd),
+                      _DetailRow(
+                        label: 'Payment Status',
+                        trailing: StatusPill.fromPaymentStatus(
+                          order.paymentStatus,
+                        ),
+                      ),
+                      const Divider(height: AppSpacing.spaceXl),
+                      _DetailRow(
+                        label: 'MRP Total',
+                        value: CurrencyFormatter.format(order.resolvedMrpTotal),
+                      ),
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      _DetailRow(
+                        label: 'Offer Total',
+                        value: CurrencyFormatter.format(order.offerTotal),
+                      ),
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      _DetailRow(
+                        label: 'Delivery Fee',
+                        value: CurrencyFormatter.format(order.deliveryFee),
+                      ),
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      _DetailRow(
+                        label: 'Prepaid Amount',
+                        value: CurrencyFormatter.format(order.prepaidAmount),
+                      ),
+                      const Divider(height: AppSpacing.spaceXl),
+                      _DetailRow(
+                        label: 'Grand Total',
+                        value: CurrencyFormatter.format(order.grandTotal),
+                        emphasize: true,
                       ),
                     ],
                   ),
@@ -290,6 +338,7 @@ class OrderDetailPage extends ConsumerWidget {
                           .cancelOrder(order.orderNumber);
                       ref.invalidate(orderDetailProvider(orderNumber));
                       ref.invalidate(ordersListProvider);
+                      ref.invalidate(allOrdersProvider);
                     },
                   ),
               ],
@@ -297,9 +346,54 @@ class OrderDetailPage extends ConsumerWidget {
           );
         },
         loading: () => const OrderDetailSkeleton(),
-        error: (_, __) =>
-            const Center(child: Text('Error loading order details')),
+        error: (error, __) => AppFetchErrorState(
+          message: error.toString(),
+          onLoadAgain: () {
+            ref.invalidate(orderDetailProvider(orderNumber));
+          },
+        ),
       ),
     );
   }
+}
+
+class _DetailRow extends StatelessWidget {
+  final String label;
+  final String? value;
+  final Widget? trailing;
+  final bool emphasize;
+
+  const _DetailRow({
+    required this.label,
+    this.value,
+    this.trailing,
+    this.emphasize = false,
+  }) : assert(value != null || trailing != null);
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: Text(
+          label,
+          style: emphasize ? AppTypography.h4 : AppTypography.bodyMedium,
+        ),
+      ),
+      const SizedBox(width: AppSpacing.spaceMd),
+      Flexible(
+        child:
+            trailing ??
+            Text(
+              value!,
+              textAlign: TextAlign.right,
+              style: emphasize
+                  ? AppTypography.h4.copyWith(color: AppColors.primary)
+                  : AppTypography.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+            ),
+      ),
+    ],
+  );
 }

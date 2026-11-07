@@ -59,4 +59,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const Key('mediboy-navigation-loader')), findsNothing);
   });
+
+  testWidgets('the Orders tab never shows a numeric badge', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: MediboyBottomNav(
+            currentIndex: 0,
+            cartBadge: 0,
+            onTap: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Order'), findsOneWidget);
+    expect(find.text('3'), findsNothing);
+  });
 }

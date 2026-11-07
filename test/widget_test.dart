@@ -416,10 +416,42 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('rx-test.pdf'), findsOneWidget);
-    expect(find.text('Upload & Select New'), findsOneWidget);
     await tester.tap(find.byType(Checkbox).first);
     await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Use Selected (1)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Use Selected (1)'), findsOneWidget);
+  });
+
+  testWidgets('PrescriptionsPage uses a responsive two-column preview grid', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          prescriptionProvider.overrideWith(_SeededPrescriptionNotifier.new),
+        ],
+        child: const MaterialApp(home: PrescriptionsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final grid = tester.widget<GridView>(
+      find.byKey(const Key('prescription-grid')),
+    );
+    final delegate =
+        grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 2);
+    expect(find.byIcon(Icons.picture_as_pdf_outlined), findsOneWidget);
+    expect(find.byTooltip('Delete prescription'), findsOneWidget);
   });
 
   testWidgets('PromotionCarousel hides when the banner API fails', (
@@ -679,6 +711,12 @@ void main() {
                   cartFingerprint: 'fingerprint',
                   dropZoneId: 'zone-1',
                 ),
+                walletBalance: 300,
+                walletRules: WalletRules(
+                  minimumOrderAmount: 200,
+                  minimumUsage: 10,
+                  maximumUsage: 250,
+                ),
               ),
             ),
           ),
@@ -687,6 +725,11 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('Strength: 20 mg'), findsOneWidget);
+    expect(find.text('Type: Capsule'), findsOneWidget);
+    expect(find.text('Unit MRP: ৳ 10.00'), findsOneWidget);
+    expect(find.text('Quantity: 20'), findsOneWidget);
+    expect(find.text('Total: ৳ 200.00'), findsOneWidget);
     await tester.fling(find.byType(ListView), const Offset(0, -700), 1200);
     await tester.pumpAndSettle();
 
@@ -697,6 +740,12 @@ void main() {
     expect(find.text('Delivery Method'), findsNothing);
     expect(find.text('Delivery Priority'), findsNothing);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    expect(
+      find.text('Wallet available for orders of at least ৳ 200.00.'),
+      findsOneWidget,
+    );
+    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Online Payment'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -723,6 +772,71 @@ void main() {
     );
     expect(find.text('Back to Cart'), findsOneWidget);
     expect(find.text('Selected Pharmacy'), findsNothing);
+  });
+
+  testWidgets('Checkout item details wrap on narrow layouts with long values', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    const item = OrderItemModel(
+      product: ProductModel(
+        id: 'long-item',
+        name: 'Long-name prescription medicine',
+        genericName: 'Generic',
+        manufacturer: 'Manufacturer',
+        strength: '100 mg/5 ml',
+        form: 'Powder for Oral Suspension',
+        packSize: '100 ml',
+        price: 12000,
+        mrp: 12345.67,
+        description: 'Medicine',
+      ),
+      quantity: 999,
+      unitPrice: 12000,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          activeAddressProvider.overrideWith(_SeededAddressNotifier.new),
+          cartProvider.overrideWith(
+            (ref) => CartNotifier(initialItems: const [item]),
+          ),
+          cartCheckoutDraftProvider.overrideWith(
+            (ref) => const CartCheckoutDraft(
+              pharmacyId: 'pharmacy-1',
+              pharmacy: _checkoutPharmacy,
+              selfPickup: false,
+            ),
+          ),
+          checkoutProvider.overrideWith(
+            (ref) => _SeededCheckoutNotifier(
+              ref,
+              const CheckoutState(
+                selectedPharmacy: CheckoutPharmacy(
+                  id: 'pharmacy-1',
+                  name: 'Roni Pharmacy',
+                  pickZoneId: 'pick-zone-1',
+                  offerTotal: 12000000,
+                ),
+              ),
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: CheckoutPage()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Type: Powder for Oral Suspension'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Confirm Order shows the uploaded selected prescription', (
@@ -1101,16 +1215,29 @@ void main() {
 
     expect(find.text('#123456'), findsOneWidget);
     expect(find.text('Confirmed'), findsOneWidget);
-    expect(find.text('3 Items'), findsOneWidget);
+    expect(find.text('1 Item'), findsOneWidget);
     expect(find.text('COD'), findsOneWidget);
     expect(find.text('Pending'), findsOneWidget);
     expect(find.text('No'), findsOneWidget);
     expect(find.text('12000'), findsOneWidget);
     expect(find.text('View Details'), findsOneWidget);
     expect(find.text('Cancel Order'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrderCard(
+            order: dummyOrder.copyWith(status: OrderStatus.processing),
+            onViewDetails: () {},
+            onCancelOrder: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Cancel Order'), findsNothing);
   });
 
-  testWidgets('Order Details keeps the previous single-total layout', (
+  testWidgets('Order Details maps the complete web information sections', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -1123,12 +1250,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Order Summary'), findsOneWidget);
+    expect(find.text('Pharmacy Information'), findsOneWidget);
+    expect(find.text('Delivery Details'), findsOneWidget);
+    expect(find.text('Payment Breakdown / History'), findsOneWidget);
+    expect(find.text('MRP Total'), findsOneWidget);
+    expect(find.text('Offer Total'), findsOneWidget);
+    expect(find.text('Delivery Fee'), findsOneWidget);
+    expect(find.text('Prepaid Amount'), findsOneWidget);
     expect(find.text('Grand Total'), findsOneWidget);
-    expect(find.text('MRP Total'), findsNothing);
-    expect(find.text('Offer Total'), findsNothing);
-    expect(find.text('Delivery Fee'), findsNothing);
-    expect(find.text('Delivery Code'), findsNothing);
-    expect(find.text('Complete Payment Now'), findsNothing);
+    expect(find.text('Delivery Code'), findsOneWidget);
+    expect(find.byType(StatusStepper), findsOneWidget);
   });
 
   testWidgets('Profile Edit updates personal information locally', (
@@ -1162,6 +1294,50 @@ void main() {
     expect(find.text('Edit Profile'), findsNothing);
   });
 
+  testWidgets('Profile opens Change Password in a bottom sheet', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          activeAddressProvider.overrideWith(_SeededAddressNotifier.new),
+        ],
+        child: const MaterialApp(home: ProfilePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Change Password'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Current Password'), findsOneWidget);
+    expect(find.text('New Password'), findsOneWidget);
+    expect(find.text('Update Password'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets('Profile menu displays all actions including Help & Support', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          activeAddressProvider.overrideWith(_SeededAddressNotifier.new),
+        ],
+        child: const MaterialApp(home: ProfilePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Prescriptions'), findsOneWidget);
+    expect(find.text('Change Password'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Help & Support'), findsOneWidget);
+    expect(find.text('About Mediboy'), findsOneWidget);
+  });
+
   testWidgets('MyOrdersPage renders header and summary without overflow', (
     WidgetTester tester,
   ) async {
@@ -1189,9 +1365,90 @@ void main() {
     expect(find.text('Delivered'), findsWidgets);
     expect(find.text('Cancelled'), findsWidgets);
     expect(find.text('search by order number'), findsOneWidget);
-    expect(find.text('All Status'), findsOneWidget);
+    expect(find.text('All Orders'), findsOneWidget);
+    await tester.tap(find.text('All Orders'));
+    await tester.pumpAndSettle();
+    expect(find.text('Processing'), findsOneWidget);
+    expect(find.text('On Way'), findsOneWidget);
+    expect(find.text('Canceled'), findsOneWidget);
+    expect(find.text('Packed'), findsNothing);
+    expect(find.text('Returned'), findsNothing);
     expect(find.textContaining('Showing '), findsOneWidget);
     expect(find.textContaining('1 of '), findsOneWidget);
+  });
+
+  testWidgets('Orders fetch failure shows message and Load Again action', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          orderRepositoryProvider.overrideWithValue(_FailingOrderRepository()),
+        ],
+        child: const MaterialApp(home: MyOrdersPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Order feed unavailable'), findsOneWidget);
+    expect(find.text('Load Again'), findsOneWidget);
+    await tester.tap(find.text('Load Again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Order feed unavailable'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Load Again recovers the shared orders fetch', (
+    WidgetTester tester,
+  ) async {
+    final repository = _FailOnceOrderRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          orderRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(home: MyOrdersPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Order feed temporarily unavailable'),
+      findsOneWidget,
+    );
+    expect(repository.requestCount, 1);
+
+    await tester.tap(find.text('Load Again'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Order feed temporarily unavailable'),
+      findsNothing,
+    );
+    expect(find.textContaining('Showing '), findsOneWidget);
+    expect(repository.requestCount, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Order detail failure shows message and Load Again action', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          orderRepositoryProvider.overrideWithValue(_FailingOrderRepository()),
+        ],
+        child: const MaterialApp(
+          home: OrderDetailPage(orderNumber: 'FAILED-ORDER'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Order details unavailable'), findsOneWidget);
+    expect(find.text('Load Again'), findsOneWidget);
   });
 
   testWidgets('OffersPage renders Feature Coming Soon UI and interactions', (
@@ -1290,6 +1547,11 @@ void main() {
       // 2. Zone 2 - Scrollable Middle Section (Cart Items)
       expect(find.text('Sergel 20 mg'), findsOneWidget);
       expect(find.text('Ace XR 30 mg'), findsOneWidget);
+      expect(find.text('Strength: 20 mg'), findsOneWidget);
+      expect(find.text('Type: Capsule'), findsOneWidget);
+      expect(find.text('Unit MRP: ৳ 10.00'), findsOneWidget);
+      expect(find.text('Quantity: 20'), findsOneWidget);
+      expect(find.text('Total: ৳ 200.00'), findsOneWidget);
       expect(find.text('Add More'), findsNWidgets(2));
 
       // 3. Zone 3 - Fixed Bottom Section (Total, Delivery switcher, Checkout)
@@ -1330,12 +1592,67 @@ void main() {
         pharmacyImage.imageUrl,
         'https://cdn.mediboy.org/pharmacies/city-pharmacy.jpg',
       );
-      expect(pharmacyImage.fit, BoxFit.contain);
-      expect(pharmacyImage.height, 96);
+      expect(pharmacyImage.fit, BoxFit.cover);
+      expect(pharmacyImage.height, isNull);
+      expect(
+        tester
+            .widget<AspectRatio>(
+              find.ancestor(
+                of: find.byKey(const Key('suggested-pharmacy-api-image')),
+                matching: find.byType(AspectRatio),
+              ),
+            )
+            .aspectRatio,
+        3,
+      );
       expect(pharmacyImage.fallbackAsset, 'assets/images/nearby_pharmacy.png');
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Cart item details wrap on narrow layouts with long values', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    const item = OrderItemModel(
+      product: ProductModel(
+        id: 'long-cart-item',
+        name: 'Long-name medicine',
+        genericName: 'Generic',
+        manufacturer: 'Manufacturer',
+        strength: '100 mg/5 ml',
+        form: 'Powder for Oral Suspension',
+        packSize: '100 ml',
+        price: 12000,
+        mrp: 12345.67,
+        description: 'Medicine',
+      ),
+      quantity: 999,
+      unitPrice: 12000,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          cartProvider.overrideWith(
+            (ref) => CartNotifier(initialItems: const [item]),
+          ),
+        ],
+        child: const MaterialApp(home: CartPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Type: Powder for Oral Suspension'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Cart pharmacy modal hands selection and priority to Checkout', (
     WidgetTester tester,
@@ -1426,8 +1743,11 @@ void main() {
 
     router.pop();
     await tester.pumpAndSettle();
+    expect(find.text('Find Pharmacy'), findsOneWidget);
+    expect(find.text('Change Pharmacy'), findsNothing);
     final addMore = find.widgetWithText(OutlinedButton, 'Add More').first;
-    await tester.ensureVisible(addMore);
+    await tester.drag(find.byType(ListView), const Offset(0, -120));
+    await tester.pumpAndSettle();
     await tester.tap(addMore);
     await tester.pumpAndSettle();
 
@@ -2120,4 +2440,35 @@ class _SeededCheckoutNotifier extends CheckoutNotifier {
     String priority = 'standard',
     double? fallbackDeliveryFee,
   }) async {}
+}
+
+class _FailingOrderRepository extends MockOrderRepositoryImpl {
+  @override
+  Future<List<OrderModel>> getOrders({
+    OrderStatus? filterStatus,
+    String? searchQuery,
+  }) async => throw StateError('Order feed unavailable');
+
+  @override
+  Future<OrderModel?> getOrderByNumber(String orderNumber) async =>
+      throw StateError('Order details unavailable');
+}
+
+class _FailOnceOrderRepository extends MockOrderRepositoryImpl {
+  int requestCount = 0;
+
+  @override
+  Future<List<OrderModel>> getOrders({
+    OrderStatus? filterStatus,
+    String? searchQuery,
+  }) async {
+    requestCount += 1;
+    if (requestCount == 1) {
+      throw StateError('Order feed temporarily unavailable');
+    }
+    return super.getOrders(
+      filterStatus: filterStatus,
+      searchQuery: searchQuery,
+    );
+  }
 }

@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import '../../address/presentation/delivery_addresses_sheet.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
@@ -19,81 +20,86 @@ import '../../../core/widgets/app_modal_sheet.dart';
 import '../../../core/widgets/auth_required_state.dart';
 import '../../pharmacy/domain/models/pharmacy_model.dart';
 
-final cartPharmaciesProvider = FutureProvider.family<List<PharmacyModel>, bool>(
-  (ref, selfPickup) async {
-    ref.watch(homeDataRevisionProvider);
-    final cartItems = ref.watch(cartProvider.select((state) => state.items));
-    if (cartItems.isEmpty) return const <PharmacyModel>[];
+final cartPharmaciesProvider = FutureProvider.family<List<PharmacyModel>, bool>((
+  ref,
+  selfPickup,
+) async {
+  ref.watch(homeDataRevisionProvider);
+  final cartItems = ref.watch(cartProvider.select((state) => state.items));
+  if (cartItems.isEmpty) return const <PharmacyModel>[];
 
-    final activeAddress = await ref.watch(addressRepositoryProvider).getActiveAddress();
-    final zoneId = (activeAddress?.zoneId?.isNotEmpty ?? false)
-        ? activeAddress!.zoneId!
-        : '1';
-    debugPrint('[Pharmacy Flow] Active Zone ID: $zoneId (Address: ${activeAddress?.fullAddressText})');
+  final activeAddress = await ref
+      .watch(addressRepositoryProvider)
+      .getActiveAddress();
+  final zoneId = (activeAddress?.zoneId?.isNotEmpty ?? false)
+      ? activeAddress!.zoneId!
+      : '1';
+  debugPrint(
+    '[Pharmacy Flow] Active Zone ID: $zoneId (Address: ${activeAddress?.fullAddressText})',
+  );
 
-    var servicePharmacies = await ref
-        .watch(homeApiPharmacyRepositoryProvider)
-        .getNearestPharmacies();
+  var servicePharmacies = await ref
+      .watch(homeApiPharmacyRepositoryProvider)
+      .getNearestPharmacies();
 
-    if (servicePharmacies.isEmpty) {
-      try {
-        final catalog = ref.read(catalogApiServiceProvider);
-        final rows = await catalog.servicePharmacies(zoneId);
-        servicePharmacies = rows
-            .map((json) => servicePharmacyFromApi(json, zoneId))
-            .where((p) => p.id.isNotEmpty)
-            .toList();
-      } catch (e) {
-        debugPrint('[Pharmacy Flow] Fallback servicePharmacies failed: $e');
-      }
+  if (servicePharmacies.isEmpty) {
+    try {
+      final catalog = ref.read(catalogApiServiceProvider);
+      final rows = await catalog.servicePharmacies(zoneId);
+      servicePharmacies = rows
+          .map((json) => servicePharmacyFromApi(json, zoneId))
+          .where((p) => p.id.isNotEmpty)
+          .toList();
+    } catch (e) {
+      debugPrint('[Pharmacy Flow] Fallback servicePharmacies failed: $e');
     }
+  }
 
-    debugPrint(
-      '[Pharmacy Flow] Service Pharmacies found: ${servicePharmacies.length}, IDs: ${servicePharmacies.map((p) => p.id).toList()}',
-    );
+  debugPrint(
+    '[Pharmacy Flow] Service Pharmacies found: ${servicePharmacies.length}, IDs: ${servicePharmacies.map((p) => p.id).toList()}',
+  );
 
-    if (servicePharmacies.isEmpty) return const <PharmacyModel>[];
+  if (servicePharmacies.isEmpty) return const <PharmacyModel>[];
 
-    final validPharmacyIds = servicePharmacies
-        .map((p) => p.id.trim())
-        .where((id) => id.isNotEmpty)
-        .toList();
+  final validPharmacyIds = servicePharmacies
+      .map((p) => p.id.trim())
+      .where((id) => id.isNotEmpty)
+      .toList();
 
-    if (validPharmacyIds.isEmpty) {
-      debugPrint('[Pharmacy Flow] No valid pharmacy IDs found.');
-      return const <PharmacyModel>[];
-    }
+  if (validPharmacyIds.isEmpty) {
+    debugPrint('[Pharmacy Flow] No valid pharmacy IDs found.');
+    return const <PharmacyModel>[];
+  }
 
-    final byId = {
-      for (final pharmacy in servicePharmacies) pharmacy.id: pharmacy,
-    };
+  final byId = {
+    for (final pharmacy in servicePharmacies) pharmacy.id: pharmacy,
+  };
 
-    final rows = await ref
-        .watch(commerceApiServiceProvider)
-        .availablePharmacies(
-          pharmacyIds: validPharmacyIds.map((id) => id.toString()).toList(),
-          pickupType: selfPickup ? 'pickup' : 'home_delivery',
-          products: checkoutProductInputs(cartItems),
+  final rows = await ref
+      .watch(commerceApiServiceProvider)
+      .availablePharmacies(
+        pharmacyIds: validPharmacyIds.map((id) => id.toString()).toList(),
+        pickupType: selfPickup ? 'pickup' : 'home_delivery',
+        products: checkoutProductInputs(cartItems),
+      );
+
+  return rows
+      .map((row) {
+        final nested = row['pharmacy'];
+        final id =
+            (row['pharmacy_id'] ??
+                    (nested is Map ? nested['id'] : null) ??
+                    row['id'])
+                ?.toString();
+        return availablePharmacyFromApi(
+          row,
+          id == null ? null : byId[id],
+          defaultZoneId: zoneId,
         );
-
-    return rows
-        .map((row) {
-          final nested = row['pharmacy'];
-          final id =
-              (row['pharmacy_id'] ??
-                      (nested is Map ? nested['id'] : null) ??
-                      row['id'])
-                  ?.toString();
-          return availablePharmacyFromApi(
-            row,
-            id == null ? null : byId[id],
-            defaultZoneId: zoneId,
-          );
-        })
-        .whereType<PharmacyModel>()
-        .toList(growable: false);
-  },
-);
+      })
+      .whereType<PharmacyModel>()
+      .toList(growable: false);
+});
 
 class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
@@ -225,6 +231,7 @@ class _CartPageState extends ConsumerState<CartPage> {
 
                                   final cartItem = item as dynamic;
                                   final p = cartItem.product as ProductModel;
+                                  final quantity = cartItem.quantity as int;
                                   final displayName =
                                       p.name.toLowerCase().contains(
                                         p.strength.toLowerCase(),
@@ -234,10 +241,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                                   return _buildItemCard(
                                     id: p.id,
                                     name: displayName,
-                                    mrp: '৳${p.mrp.toStringAsFixed(2)}',
-                                    qtyText:
-                                        'Qty: ${cartItem.quantity} ${p.form}',
-                                    totalPrice: cartItem.totalPrice.toInt(),
+                                    strength: p.strength,
+                                    type: p.form,
+                                    unitMrp: p.mrp,
+                                    quantity: quantity,
+                                    totalPrice: p.mrp * quantity,
                                     imageUrl: p.imageUrl,
                                     onAddMore: () {
                                       context.pushNamed(
@@ -285,7 +293,6 @@ class _CartPageState extends ConsumerState<CartPage> {
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: 1,
         cartBadge: totalItemCount,
-        orderBadge: 3,
         showAuthenticatedBadges: authState.status == AuthStatus.authenticated,
         onTap: (index) => _handleNavigation(
           context,
@@ -432,9 +439,11 @@ class _CartPageState extends ConsumerState<CartPage> {
   Widget _buildItemCard({
     required String id,
     required String name,
-    required String mrp,
-    required String qtyText,
-    required int totalPrice,
+    required String strength,
+    required String type,
+    required double unitMrp,
+    required int quantity,
+    required double totalPrice,
     String? imageUrl,
     required VoidCallback onAddMore,
     required VoidCallback onRemove,
@@ -498,86 +507,92 @@ class _CartPageState extends ConsumerState<CartPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.bodyMedium.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: onRemove,
+                            child: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: AppColors.statusCancelledForeground,
+                              size: 18,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        'MRP: $mrp',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      Text(
-                        qtyText,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
+                      Wrap(
+                        spacing: AppSpacing.spaceMd,
+                        runSpacing: AppSpacing.spaceXs,
+                        children: [
+                          Text(
+                            'Strength: $strength',
+                            style: AppTypography.caption,
+                          ),
+                          Text('Type: $type', style: AppTypography.caption),
+                          Text(
+                            'Unit MRP: ${CurrencyFormatter.format(unitMrp)}',
+                            style: AppTypography.caption,
+                          ),
+                          Text(
+                            'Quantity: $quantity',
+                            style: AppTypography.caption,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
 
-                      // Add More Button
-                      OutlinedButton(
-                        onPressed: onAddMore,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: Size.zero,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
+                      Row(
+                        children: [
+                          OutlinedButton(
+                            onPressed: onAddMore,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: Size.zero,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.spaceMd,
+                                vertical: AppSpacing.spaceXs,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              foregroundColor: AppColors.textPrimary,
+                              side: const BorderSide(
+                                color: AppColors.borderStrong,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppRadius.borderSm,
+                              ),
+                              textStyle: AppTypography.caption.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: const Text('Add More'),
                           ),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          foregroundColor: AppColors.textPrimary,
-                          side: const BorderSide(color: AppColors.borderStrong),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Total: ${CurrencyFormatter.format(totalPrice)}',
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          textStyle: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        child: const Text('Add More'),
+                        ],
                       ),
                     ],
                   ),
-                ),
-
-                // Right Column: Price & Trash icon
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '৳$totalPrice',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: onRemove,
-                          child: const Icon(
-                            Icons.delete_outline_rounded,
-                            color: AppColors.statusCancelledForeground,
-                            size: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -777,14 +792,13 @@ class _CartBottomFooter extends StatelessWidget {
               label: 'Pharmacy Offer (${selectedPharmacy!.name})',
               value: selectedPharmacy!.offerTotal ?? mrpTotal,
             ),
-            _CartSummaryRow(
-              label: 'Delivery Fee',
-              value: deliveryFee ?? 0,
-            ),
+            _CartSummaryRow(label: 'Delivery Fee', value: deliveryFee ?? 0),
             const Divider(height: 12),
             _CartSummaryRow(
               label: 'Gross Total',
-              value: (selectedPharmacy!.offerTotal ?? mrpTotal) + (deliveryFee ?? 0),
+              value:
+                  (selectedPharmacy!.offerTotal ?? mrpTotal) +
+                  (deliveryFee ?? 0),
               isBold: true,
             ),
           ] else ...[
@@ -937,9 +951,7 @@ class _CartBottomFooter extends StatelessWidget {
                 child: ElevatedButton.icon(
                   onPressed: onFindPharmacy,
                   icon: const Icon(Icons.storefront_outlined, size: 18),
-                  label: Text(
-                    hasSelectedPharmacy ? 'Change Pharmacy' : 'Find Pharmacy',
-                  ),
+                  label: const Text('Find Pharmacy'),
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 44),
                     backgroundColor: AppColors.statusDeliveredForeground,
@@ -1041,8 +1053,9 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
     }
     if (pharmacy == null) return;
 
-    final activeAddress =
-        await ref.read(addressRepositoryProvider).getActiveAddress();
+    final activeAddress = await ref
+        .read(addressRepositoryProvider)
+        .getActiveAddress();
     final dropZoneId = (activeAddress?.zoneId?.isNotEmpty ?? false)
         ? activeAddress!.zoneId!
         : '1';
@@ -1059,12 +1072,14 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
 
     try {
       final cartItems = ref.read(cartProvider).items;
-      final response = await ref.read(commerceApiServiceProvider).deliveryFee(
-        pharmacyId: pharmacy.id,
-        pickZoneId: pickZoneId,
-        dropZoneId: dropZoneId,
-        products: checkoutProductInputs(cartItems),
-      );
+      final response = await ref
+          .read(commerceApiServiceProvider)
+          .deliveryFee(
+            pharmacyId: pharmacy.id,
+            pickZoneId: pickZoneId,
+            dropZoneId: dropZoneId,
+            products: checkoutProductInputs(cartItems),
+          );
 
       final fees = parseDeliveryServiceFees(response);
       DeliveryServiceFee? selectedFee;
@@ -1089,8 +1104,9 @@ class _PharmacyPickerSheetState extends ConsumerState<_PharmacyPickerSheet> {
       if (mounted) {
         setState(() {
           _isCalculatingDeliveryFee = false;
-          _deliveryFeeError =
-              e is ApiException ? e.message : 'Unable to calculate delivery fee.';
+          _deliveryFeeError = e is ApiException
+              ? e.message
+              : 'Unable to calculate delivery fee.';
         });
       }
     }
@@ -1402,16 +1418,18 @@ class _SuggestedPharmacyCard extends StatelessWidget {
               color: AppColors.surfaceSecondary,
               child: Stack(
                 children: [
-                  AppImage(
-                    key: const Key('suggested-pharmacy-api-image'),
-                    imageUrl: pharmacy.imageUrl,
-                    width: double.infinity,
-                    height: 96,
-                    fit: BoxFit.contain,
-                    fallbackAsset: 'assets/images/nearby_pharmacy.png',
-                    fallbackIcon: Icons.local_pharmacy_outlined,
-                    fallbackBgColor: AppColors.primaryLight,
-                    useDefaultFallbackAsset: false,
+                  AspectRatio(
+                    aspectRatio: AppDimensions.pharmacyCardImageAspectRatio,
+                    child: AppImage(
+                      key: const Key('suggested-pharmacy-api-image'),
+                      imageUrl: pharmacy.imageUrl,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      fallbackAsset: 'assets/images/nearby_pharmacy.png',
+                      fallbackIcon: Icons.local_pharmacy_outlined,
+                      fallbackBgColor: AppColors.primaryLight,
+                      useDefaultFallbackAsset: false,
+                    ),
                   ),
                   Positioned(
                     top: 8,
@@ -1428,9 +1446,7 @@ class _SuggestedPharmacyCard extends StatelessWidget {
                             ? Icons.radio_button_checked
                             : Icons.radio_button_unchecked,
                         size: 20,
-                        color: isSelected
-                            ? selectedGreen
-                            : AppColors.textMuted,
+                        color: isSelected ? selectedGreen : AppColors.textMuted,
                       ),
                     ),
                   ),
@@ -1692,19 +1708,12 @@ class _DeliveryServiceTypeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: AppRadius.borderMd,
-        border: Border.all(
-          color: borderColor,
-          width: isSelected ? 1.5 : 1,
-        ),
+        border: Border.all(color: borderColor, width: isSelected ? 1.5 : 1),
       ),
       child: Row(
         mainAxisSize: width != null ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 20,
-            color: iconColor,
-          ),
+          Icon(icon, size: 20, color: iconColor),
           const SizedBox(width: AppSpacing.spaceSm),
           Expanded(
             child: Column(
@@ -1724,9 +1733,7 @@ class _DeliveryServiceTypeCard extends StatelessWidget {
                   time,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    color: timeColor,
-                  ),
+                  style: AppTypography.caption.copyWith(color: timeColor),
                 ),
               ],
             ),
@@ -1746,8 +1753,8 @@ class _DeliveryServiceTypeCard extends StatelessWidget {
               isUnavailable || fee == null
                   ? '--'
                   : fee == 0
-                      ? 'Free'
-                      : '${fee!.toStringAsFixed(2)} Tk',
+                  ? 'Free'
+                  : '${fee!.toStringAsFixed(2)} Tk',
               style: AppTypography.bodyMedium.copyWith(
                 fontWeight: FontWeight.w700,
                 color: feeColor,

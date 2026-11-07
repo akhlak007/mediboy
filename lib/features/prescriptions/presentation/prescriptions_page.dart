@@ -10,6 +10,7 @@ import '../../../app/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/buttons/app_button.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import 'providers/prescription_provider.dart';
@@ -180,33 +181,34 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
                 ),
               )
             else
-              ...state.items.map(
-                (item) => Card(
-                  child: CheckboxListTile(
-                    value: state.selectedIds.contains(item.id),
-                    onChanged: state.isBusy
-                        ? null
-                        : (_) => ref
-                              .read(prescriptionProvider.notifier)
-                              .toggle(item.id),
-                    title: Text(
-                      item.fileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columnCount = constraints.maxWidth >= 320 ? 2 : 1;
+                  return GridView.builder(
+                    key: const Key('prescription-grid'),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: state.items.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columnCount,
+                      crossAxisSpacing: AppSpacing.spaceMd,
+                      mainAxisSpacing: AppSpacing.spaceMd,
+                      childAspectRatio: columnCount == 2 ? 0.82 : 1.7,
                     ),
-                    subtitle: const Text('Tap to select for checkout'),
-                    secondary: IconButton(
-                      tooltip: 'Delete prescription',
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: AppColors.statusCancelledForeground,
-                      ),
-                      onPressed: state.isBusy
-                          ? null
-                          : () => _confirmDelete(item.id),
-                    ),
-                  ),
-                ),
+                    itemBuilder: (context, index) {
+                      final item = state.items[index];
+                      return _PrescriptionPreviewCard(
+                        item: item,
+                        isSelected: state.selectedIds.contains(item.id),
+                        isEnabled: !state.isBusy,
+                        onToggle: () => ref
+                            .read(prescriptionProvider.notifier)
+                            .toggle(item.id),
+                        onDelete: () => _confirmDelete(item.id),
+                      );
+                    },
+                  );
+                },
               ),
             const SizedBox(height: AppSpacing.spaceLg),
             AppButton(
@@ -261,11 +263,15 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
         );
         return;
       }
-      if (file.path != null && file.path!.isNotEmpty && await File(file.path!).exists()) {
+      if (file.path != null &&
+          file.path!.isNotEmpty &&
+          await File(file.path!).exists()) {
         paths.add(file.path!);
       } else if (file.bytes != null) {
         final sanitized = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-        final tempFile = File('${tempDir.path}/rx_${DateTime.now().microsecondsSinceEpoch}_$sanitized');
+        final tempFile = File(
+          '${tempDir.path}/rx_${DateTime.now().microsecondsSinceEpoch}_$sanitized',
+        );
         await tempFile.writeAsBytes(file.bytes!);
         paths.add(tempFile.path);
       }
@@ -312,5 +318,139 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
     if (confirmed == true) {
       await ref.read(prescriptionProvider.notifier).delete(id);
     }
+  }
+}
+
+class _PrescriptionPreviewCard extends StatelessWidget {
+  const _PrescriptionPreviewCard({
+    required this.item,
+    required this.isSelected,
+    required this.isEnabled,
+    required this.onToggle,
+    required this.onDelete,
+  });
+
+  final PrescriptionRecord item;
+  final bool isSelected;
+  final bool isEnabled;
+  final VoidCallback onToggle;
+  final VoidCallback onDelete;
+
+  bool get _isPdf {
+    final source = '${item.fileName} ${item.fileUrl ?? ''}'.toLowerCase();
+    return source.contains('.pdf');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: AppRadius.borderLg,
+      child: InkWell(
+        onTap: isEnabled ? onToggle : null,
+        borderRadius: AppRadius.borderLg,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.borderLg,
+            border: Border.all(
+              color: isSelected ? AppColors.primary : AppColors.border,
+              width: isSelected ? 2 : 1,
+            ),
+            boxShadow: AppElevation.elevationLow,
+          ),
+          child: ClipRRect(
+            borderRadius: AppRadius.borderLg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (_isPdf)
+                        const ColoredBox(
+                          color: AppColors.surfaceSecondary,
+                          child: Icon(
+                            Icons.picture_as_pdf_outlined,
+                            color: AppColors.statusCancelledForeground,
+                            size: 46,
+                          ),
+                        )
+                      else
+                        AppImage(
+                          imageUrl: item.displayImageUrl,
+                          fit: BoxFit.cover,
+                          fallbackIcon: Icons.receipt_long_outlined,
+                          fallbackBgColor: AppColors.surfaceSecondary,
+                          useDefaultFallbackAsset: false,
+                        ),
+                      Positioned(
+                        top: AppSpacing.spaceSm,
+                        left: AppSpacing.spaceSm,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: AppColors.surface,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Checkbox(
+                            value: isSelected,
+                            onChanged: isEnabled ? (_) => onToggle() : null,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: AppSpacing.spaceSm,
+                        right: AppSpacing.spaceSm,
+                        child: Material(
+                          color: AppColors.surface,
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            tooltip: 'Delete prescription',
+                            onPressed: isEnabled ? onDelete : null,
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: AppColors.statusCancelledForeground,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.spaceMd),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.spaceXs),
+                      Text(
+                        isSelected ? 'Selected for checkout' : 'Tap to select',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption.copyWith(
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
