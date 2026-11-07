@@ -1251,14 +1251,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Order Summary'), findsOneWidget);
+    expect(find.text('Delivery Confirmation Code'), findsOneWidget);
     expect(find.text('Pharmacy Information'), findsOneWidget);
     expect(find.text('Delivery Details'), findsOneWidget);
+    expect(find.text('Delivery Information'), findsOneWidget);
+    expect(find.text('Recipient'), findsOneWidget);
+    expect(find.text('Address'), findsOneWidget);
+    expect(find.text('Payment Summary'), findsOneWidget);
     expect(find.text('Payment Breakdown / History'), findsOneWidget);
+    expect(find.text('Subtotal'), findsOneWidget);
+    expect(find.text('Delivery'), findsOneWidget);
     expect(find.text('MRP Total'), findsOneWidget);
     expect(find.text('Offer Total'), findsOneWidget);
     expect(find.text('Delivery Fee'), findsOneWidget);
     expect(find.text('Prepaid Amount'), findsOneWidget);
     expect(find.text('Grand Total'), findsOneWidget);
+    expect(find.text('Paid'), findsOneWidget);
+    expect(find.text('Due'), findsOneWidget);
     expect(find.text('Delivery Code'), findsOneWidget);
     expect(find.byType(StatusStepper), findsOneWidget);
   });

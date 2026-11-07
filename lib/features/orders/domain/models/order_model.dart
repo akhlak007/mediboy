@@ -89,6 +89,11 @@ class OrderModel {
   final double prepaidAmount;
   final double prepaidBalance;
   final String deliveryCode;
+  final String paymentMethodRaw;
+  final String deliveryMethodRaw;
+  final double? subtotal;
+  final double? paidAmount;
+  final double? dueAmount;
 
   const OrderModel({
     this.serverId,
@@ -113,6 +118,11 @@ class OrderModel {
     this.prepaidAmount = 0,
     this.prepaidBalance = 0,
     this.deliveryCode = '',
+    this.paymentMethodRaw = '',
+    this.deliveryMethodRaw = '',
+    this.subtotal,
+    this.paidAmount,
+    this.dueAmount,
   });
 
   int get itemCount => items.length;
@@ -120,6 +130,22 @@ class OrderModel {
   double get resolvedMrpTotal =>
       mrpTotal ??
       items.fold(0, (sum, item) => sum + (item.product.mrp * item.quantity));
+
+  double get resolvedSubtotal =>
+      subtotal ??
+      items.fold<double>(0.0, (sum, item) => sum + item.totalPrice);
+
+  double get resolvedPaidAmount =>
+      paidAmount ??
+      (paymentStatus == PaymentStatus.paid
+          ? grandTotal
+          : prepaidAmount);
+
+  double get resolvedDueAmount =>
+      dueAmount ??
+      (paymentStatus == PaymentStatus.paid
+          ? 0.0
+          : (grandTotal - resolvedPaidAmount).clamp(0.0, double.infinity));
 
   bool get hasOutstandingPrepaid => requiredPrepaid || prepaidBalance > 0;
 
@@ -130,6 +156,8 @@ class OrderModel {
     double? grandTotal,
     bool? requiredPrepaid,
     double? prepaidBalance,
+    double? paidAmount,
+    double? dueAmount,
   }) => OrderModel(
     serverId: serverId,
     orderNumber: orderNumber,
@@ -153,5 +181,10 @@ class OrderModel {
     prepaidAmount: prepaidAmount,
     prepaidBalance: prepaidBalance ?? this.prepaidBalance,
     deliveryCode: deliveryCode,
+    paymentMethodRaw: paymentMethodRaw,
+    deliveryMethodRaw: deliveryMethodRaw,
+    subtotal: subtotal,
+    paidAmount: paidAmount ?? this.paidAmount,
+    dueAmount: dueAmount ?? this.dueAmount,
   );
 }

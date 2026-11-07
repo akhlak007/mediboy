@@ -1141,6 +1141,7 @@ void main() {
 
     expect(order, isNotNull);
     expect(order!.deliveryMethod, 'Home Delivery');
+    expect(order.deliveryMethodRaw, 'home_delivery');
     expect(order.deliveryContact, '01700000000');
     expect(order.assignedDeliveryPerson, 'Rider One');
     expect(order.mrpTotal, 250);
@@ -1150,6 +1151,8 @@ void main() {
     expect(order.prepaidAmount, 50);
     expect(order.prepaidBalance, 0);
     expect(order.deliveryCode, '7788');
+    expect(order.resolvedPaidAmount, 50);
+    expect(order.resolvedDueAmount, 50);
   });
 
   test('order payment method and status variants are normalized', () async {

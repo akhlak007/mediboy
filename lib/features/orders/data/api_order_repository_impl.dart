@@ -111,9 +111,11 @@ class ApiOrderRepositoryImpl implements OrderRepository {
       orderNumber: stringValue(
         json['orderNo'] ?? json['order_number'] ?? json['id'],
       ),
-      date: created == null
-          ? stringValue(json['orderDate'] ?? json['date'])
-          : DateFormat('dd MMM yyyy').format(created.toLocal()),
+      date: stringValue(json['date'] ?? json['orderDate']).isNotEmpty
+          ? stringValue(json['date'] ?? json['orderDate'])
+          : (created == null
+              ? ''
+              : DateFormat('yyyy-MM-dd').format(created.toLocal())),
       time: created == null
           ? stringValue(json['time'])
           : DateFormat('hh:mm a').format(created.toLocal()),
@@ -152,7 +154,11 @@ class ApiOrderRepositoryImpl implements OrderRepository {
             json['contact_number'],
       ),
       deliveryAddress: stringValue(
-        deliveryJson['deliveryAddress'] ?? json['delivery_address'],
+        deliveryJson['deliveryAddress'] ??
+            deliveryJson['address'] ??
+            json['delivery_address'] ??
+            json['address'] ??
+            _formatAddressParts(deliveryJson),
       ),
       assignedDeliveryPerson: stringValue(
         assignedJson['name'] ??
@@ -180,9 +186,59 @@ class ApiOrderRepositoryImpl implements OrderRepository {
             json['prepaid_due'],
       ),
       deliveryCode: stringValue(
-        json['delivery_code'] ?? deliveryJson['deliveryCode'],
+        json['delivery_code'] ??
+            json['delivery_confirmation_code'] ??
+            json['confirmation_code'] ??
+            deliveryJson['deliveryCode'] ??
+            deliveryJson['delivery_code'],
+      ),
+      paymentMethodRaw: stringValue(
+        json['payment_method'] ?? json['paymentMethod'],
+        fallback: 'cod',
+      ),
+      deliveryMethodRaw: stringValue(
+        json['pickup_type'] ??
+            json['delivery_method'] ??
+            deliveryJson['deliveryMethod'] ??
+            deliveryJson['pickup_type'],
+        fallback: 'home_delivery',
+      ),
+      subtotal: _optionalMoney(
+        json['sub_total'] ??
+            json['subtotal'] ??
+            json['item_total'] ??
+            json['items_total'] ??
+            json['subTotal'],
+      ),
+      paidAmount: _optionalMoney(
+        json['paid'] ??
+            json['paid_amount'] ??
+            json['amount_paid'] ??
+            json['paid_total'] ??
+            json['prepaid_amount'],
+      ),
+      dueAmount: _optionalMoney(
+        json['due'] ??
+            json['due_amount'] ??
+            json['amount_due'] ??
+            json['prepaid_balance'] ??
+            json['prepaid_due'],
       ),
     );
+  }
+
+  String _formatAddressParts(Map<String, dynamic> map) {
+    final parts = [
+      map['division'],
+      map['district'],
+      map['thana'],
+      map['area'],
+      map['pickup_point'] ?? map['drop_point'] ?? map['placeDetails'],
+    ]
+        .where((p) => p != null && p.toString().trim().isNotEmpty)
+        .map((p) => p.toString().trim())
+        .toList();
+    return parts.join(', ');
   }
 
   double? _optionalMoney(Object? value) {
