@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/router/route_names.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
@@ -18,6 +19,8 @@ import '../../address/presentation/providers/address_provider.dart';
 import '../../auth/domain/models/user_model.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
+import '../../orders/domain/models/order_model.dart';
+import '../../orders/presentation/my_orders_page.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -595,16 +598,84 @@ class _Info extends StatelessWidget {
   );
 }
 
-class _OrdersSummary extends StatelessWidget {
+class _OrdersSummary extends ConsumerWidget {
   const _OrdersSummary();
+
   @override
-  Widget build(BuildContext context) {
-    const items = [
-      ('Pending', Icons.schedule_rounded, Colors.orange, '1'),
-      ('Confirmed', Icons.receipt_long_outlined, Colors.blue, '2'),
-      ('On the Way', Icons.delivery_dining_outlined, Colors.deepPurple, '5'),
-      ('Delivered', Icons.inventory_2_outlined, Colors.green, '4'),
-      ('Cancelled', Icons.cancel_outlined, Colors.redAccent, '3'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orders = ref.watch(allOrdersProvider).valueOrNull ?? const [];
+
+    int count(OrderStatus status) {
+      if (status == OrderStatus.onTheWay) {
+        return orders
+            .where(
+              (order) =>
+                  order.status == OrderStatus.onTheWay ||
+                  order.status == OrderStatus.outForDelivery ||
+                  order.status == OrderStatus.shipped ||
+                  order.status == OrderStatus.readyForPickup,
+            )
+            .length;
+      }
+      if (status == OrderStatus.confirmed) {
+        return orders
+            .where(
+              (order) =>
+                  order.status == OrderStatus.confirmed ||
+                  order.status == OrderStatus.processing ||
+                  order.status == OrderStatus.packed,
+            )
+            .length;
+      }
+      if (status == OrderStatus.cancelled) {
+        return orders
+            .where(
+              (order) =>
+                  order.status == OrderStatus.cancelled ||
+                  order.status == OrderStatus.returned ||
+                  order.status == OrderStatus.refunded,
+            )
+            .length;
+      }
+      return orders.where((order) => order.status == status).length;
+    }
+
+    final items = [
+      (
+        'Pending',
+        Icons.schedule_rounded,
+        Colors.orange,
+        '${count(OrderStatus.pending)}',
+        OrderStatus.pending,
+      ),
+      (
+        'Confirmed',
+        Icons.receipt_long_outlined,
+        Colors.blue,
+        '${count(OrderStatus.confirmed)}',
+        OrderStatus.confirmed,
+      ),
+      (
+        'On the Way',
+        Icons.delivery_dining_outlined,
+        Colors.deepPurple,
+        '${count(OrderStatus.onTheWay)}',
+        OrderStatus.onTheWay,
+      ),
+      (
+        'Delivered',
+        Icons.inventory_2_outlined,
+        Colors.green,
+        '${count(OrderStatus.delivered)}',
+        OrderStatus.delivered,
+      ),
+      (
+        'Cancelled',
+        Icons.cancel_outlined,
+        Colors.redAccent,
+        '${count(OrderStatus.cancelled)}',
+        OrderStatus.cancelled,
+      ),
     ];
     return _Card(
       child: Column(
@@ -631,7 +702,10 @@ class _OrdersSummary extends StatelessWidget {
                 ),
               ),
               TextButton(
-                onPressed: () => context.goNamed(RouteNames.orders),
+                onPressed: () {
+                  ref.read(orderFilterStatusProvider.notifier).state = null;
+                  context.goNamed(RouteNames.orders);
+                },
                 child: const Text('View All'),
               ),
             ],
@@ -641,23 +715,34 @@ class _OrdersSummary extends StatelessWidget {
             children: items
                 .map(
                   (item) => Expanded(
-                    child: Column(
-                      children: [
-                        Icon(item.$2, size: 16, color: item.$3),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.$1,
-                          maxLines: 1,
-                          style: AppTypography.caption.copyWith(fontSize: 8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        ref.read(orderFilterStatusProvider.notifier).state =
+                            item.$5;
+                        context.goNamed(RouteNames.orders);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          children: [
+                            Icon(item.$2, size: 16, color: item.$3),
+                            const SizedBox(height: 4),
+                            Text(
+                              item.$1,
+                              maxLines: 1,
+                              style: AppTypography.caption.copyWith(fontSize: 8),
+                            ),
+                            Text(
+                              item.$4,
+                              style: AppTypography.caption.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          item.$4,
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 )
@@ -794,12 +879,40 @@ class _ChangePasswordFormState extends ConsumerState<_ChangePasswordForm> {
     });
 
     try {
-      await ref
+      final res = await ref
           .read(accountApiServiceProvider)
           .updatePassword(
             currentPassword: currentPassword,
             newPassword: newPassword,
           );
+      final msg = ApiClient.extractMessage(res);
+      final lower = msg?.toLowerCase() ?? '';
+      final indicatesFailure = lower.contains('wrong') ||
+          lower.contains('not match') ||
+          lower.contains("doesn't match") ||
+          lower.contains("don't match") ||
+          lower.contains('does not match') ||
+          lower.contains('did not match') ||
+          lower.contains('not matched') ||
+          lower.contains('incorrect') ||
+          lower.contains('not correct') ||
+          lower.contains('invalid') ||
+          lower.contains('not valid') ||
+          lower.contains('failed') ||
+          lower.contains('failure') ||
+          lower.contains('mismatch') ||
+          lower.contains('error') ||
+          lower.contains('unauthorized') ||
+          (lower.contains('current password') && !lower.contains('success'));
+      if (indicatesFailure) {
+        if (!mounted) return;
+        setState(() {
+          _isSaving = false;
+          _errorMessage =
+              msg ?? 'Incorrect current password. Please try again.';
+        });
+        return;
+      }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();

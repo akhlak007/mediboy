@@ -72,6 +72,27 @@ class ApiClient {
       if (data is Map) {
         final success = data['success'];
         final status = data['status'];
+        final code = data['code'];
+        final rawMsg = extractMessage(data);
+        final lowerMsg = rawMsg?.toLowerCase() ?? '';
+        final indicatesFailure = lowerMsg.contains('wrong') ||
+            lowerMsg.contains('not match') ||
+            lowerMsg.contains("doesn't match") ||
+            lowerMsg.contains("don't match") ||
+            lowerMsg.contains('does not match') ||
+            lowerMsg.contains('did not match') ||
+            lowerMsg.contains('not matched') ||
+            lowerMsg.contains('incorrect') ||
+            lowerMsg.contains('not correct') ||
+            lowerMsg.contains('invalid') ||
+            lowerMsg.contains('not valid') ||
+            lowerMsg.contains('failed') ||
+            lowerMsg.contains('failure') ||
+            lowerMsg.contains('mismatch') ||
+            lowerMsg.contains('unauthorized') ||
+            (lowerMsg.contains('current password') &&
+                !lowerMsg.contains('success'));
+
         final failed =
             success == false ||
             success == 0 ||
@@ -81,14 +102,35 @@ class ApiClient {
             status == 0 ||
             status == '0' ||
             status == 'false' ||
+            status == 400 ||
+            status == '400' ||
+            status == 401 ||
+            status == '401' ||
+            status == 422 ||
+            status == '422' ||
+            code == 400 ||
+            code == '400' ||
+            code == 401 ||
+            code == '401' ||
+            code == 422 ||
+            code == '422' ||
             status?.toString().toLowerCase() == 'error' ||
             status?.toString().toLowerCase() == 'failed' ||
             status?.toString().toLowerCase() == 'fail' ||
-            (data['error'] != null && data['error'] != false && data['error'] != 0) ||
-            (data['errors'] != null && data['errors'] is Map && (data['errors'] as Map).isNotEmpty);
+            (data['error'] != null &&
+                data['error'] != false &&
+                data['error'] != 0 &&
+                data['error'] != '') ||
+            (data['errors'] != null &&
+                data['errors'] is Map &&
+                (data['errors'] as Map).isNotEmpty) ||
+            (data['errors'] != null &&
+                data['errors'] is List &&
+                (data['errors'] as List).isNotEmpty) ||
+            indicatesFailure;
         if (failed) {
           throw ApiException(
-            _extractMessage(data) ??
+            rawMsg ??
                 (data['message'] ??
                         data['error'] ??
                         'The request was unsuccessful.')
@@ -104,7 +146,7 @@ class ApiClient {
     }
   }
 
-  static String? _extractMessage(Map data) {
+  static String? extractMessage(Map data) {
     final errors = data['errors'];
     if (errors is Map && errors.isNotEmpty) {
       for (final entry in errors.values) {
@@ -117,8 +159,22 @@ class ApiClient {
           return entry.toString().trim();
         }
       }
+    } else if (errors is List && errors.isNotEmpty) {
+      final first = errors.first;
+      if (first != null && first.toString().trim().isNotEmpty) {
+        return first.toString().trim();
+      }
     }
-    for (final key in const ['message', 'error', 'msg', 'detail', 'details']) {
+    for (final key in const [
+      'message',
+      'error',
+      'msg',
+      'detail',
+      'details',
+      'response',
+      'status_message',
+      'data',
+    ]) {
       final val = data[key];
       if (val is String && val.trim().isNotEmpty) return val.trim();
     }

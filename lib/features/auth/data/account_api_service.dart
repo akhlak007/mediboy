@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/json_utils.dart';
@@ -100,12 +102,20 @@ class AccountApiService {
         'new_password': newPassword,
       },
     );
-    final raw = response.data;
+    dynamic raw = response.data;
+    if (raw is String) {
+      try {
+        raw = jsonDecode(raw);
+      } catch (_) {}
+    }
     if (raw is Map) {
       final data = asJsonMap(raw, context: 'update password');
       final success = data['success'];
       final status = data['status'];
-      final msg = data['message']?.toString() ?? data['error']?.toString();
+      final code = data['code'];
+      final msg = ApiClient.extractMessage(data) ??
+          data['message']?.toString() ??
+          data['error']?.toString();
 
       final isExplicitFailure = success == false ||
           success == 0 ||
@@ -115,32 +125,65 @@ class AccountApiService {
           status == 0 ||
           status == '0' ||
           status == 'false' ||
+          status == 400 ||
+          status == '400' ||
+          status == 401 ||
+          status == '401' ||
+          status == 422 ||
+          status == '422' ||
+          code == 400 ||
+          code == '400' ||
+          code == 401 ||
+          code == '401' ||
+          code == 422 ||
+          code == '422' ||
           status?.toString().toLowerCase() == 'error' ||
           status?.toString().toLowerCase() == 'failed' ||
           status?.toString().toLowerCase() == 'fail' ||
-          (data['error'] != null && data['error'] != false && data['error'] != 0) ||
-          (data['errors'] != null && data['errors'] is Map && (data['errors'] as Map).isNotEmpty);
-
-      final isSuccess = success == true ||
-          success == 1 ||
-          success == '1' ||
-          success == 'true' ||
-          status == true ||
-          status == 1 ||
-          status == '1' ||
-          status == 'true' ||
-          status?.toString().toLowerCase() == 'success';
+          (data['error'] != null &&
+              data['error'] != false &&
+              data['error'] != 0 &&
+              data['error'] != '') ||
+          (data['errors'] != null &&
+              data['errors'] is Map &&
+              (data['errors'] as Map).isNotEmpty) ||
+          (data['errors'] != null &&
+              data['errors'] is List &&
+              (data['errors'] as List).isNotEmpty);
 
       final lowerMsg = msg?.toLowerCase() ?? '';
       final indicatesFailure = lowerMsg.contains('wrong') ||
           lowerMsg.contains('not match') ||
+          lowerMsg.contains("doesn't match") ||
+          lowerMsg.contains("don't match") ||
+          lowerMsg.contains('does not match') ||
+          lowerMsg.contains('did not match') ||
+          lowerMsg.contains('not matched') ||
           lowerMsg.contains('incorrect') ||
+          lowerMsg.contains('not correct') ||
           lowerMsg.contains('invalid') ||
+          lowerMsg.contains('not valid') ||
           lowerMsg.contains('failed') ||
+          lowerMsg.contains('failure') ||
           lowerMsg.contains('mismatch') ||
-          lowerMsg.contains('error');
+          lowerMsg.contains('error') ||
+          lowerMsg.contains('unauthorized') ||
+          (lowerMsg.contains('current password') &&
+              !lowerMsg.contains('success'));
 
-      if (isExplicitFailure || (!isSuccess && indicatesFailure)) {
+      final isExplicitSuccess = (success == true ||
+              success == 1 ||
+              success == '1' ||
+              success == 'true' ||
+              status == 'success' ||
+              status == 'ok') &&
+          !indicatesFailure;
+
+      if (isExplicitFailure ||
+          indicatesFailure ||
+          (!isExplicitSuccess &&
+              msg != null &&
+              !lowerMsg.contains('success'))) {
         throw ApiException(
           msg ?? 'Incorrect current password. Please try again.',
           statusCode: response.statusCode,
@@ -148,6 +191,11 @@ class AccountApiService {
         );
       }
       return data;
+    } else if (raw is String && raw.trim().isNotEmpty) {
+      final lower = raw.toLowerCase();
+      if (!lower.contains('success')) {
+        throw ApiException(raw.trim(), statusCode: response.statusCode);
+      }
     }
     return const {};
   }
