@@ -115,6 +115,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         ),
         bottomNavigationBar: MediboyBottomNav(
           currentIndex: 2,
+          cartBadge: cartItems,
           showAuthenticatedBadges: false,
           onTap: (index) => _navigate(context, index, false),
         ),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mediboy/app/router/route_names.dart';
 import 'package:mediboy/core/theme/app_colors.dart';
 import 'package:mediboy/core/theme/app_spacing.dart';
+import 'package:mediboy/core/widgets/bottom_nav/mediboy_bottom_nav.dart';
 import 'package:mediboy/core/widgets/order_card.dart';
 import 'package:mediboy/core/widgets/address_card.dart';
 import 'package:mediboy/core/widgets/app_image.dart';
@@ -1345,6 +1346,40 @@ void main() {
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Help & Support'), findsOneWidget);
     expect(find.text('About Mediboy'), findsNothing);
+  });
+
+  testWidgets('Profile page dynamically displays cart badge from cartProvider', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          activeAddressProvider.overrideWith(_SeededAddressNotifier.new),
+          cartProvider.overrideWith(
+            (ref) => CartNotifier(initialItems: [_seededCartItems.first]),
+          ),
+        ],
+        child: const MaterialApp(home: ProfilePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cart'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MediboyBottomNav),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(MediboyBottomNav),
+        matching: find.text('3'),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('MyOrdersPage renders header and summary without overflow', (

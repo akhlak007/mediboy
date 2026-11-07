@@ -66,7 +66,6 @@ void main() {
         home: Scaffold(
           bottomNavigationBar: MediboyBottomNav(
             currentIndex: 0,
-            cartBadge: 0,
             onTap: (_) {},
           ),
         ),
@@ -74,6 +73,26 @@ void main() {
     );
 
     expect(find.text('Order'), findsOneWidget);
+    expect(find.text('3'), findsNothing);
+  });
+
+  testWidgets('Cart tab shows dynamic cartBadge count when greater than zero', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: MediboyBottomNav(
+            currentIndex: 4,
+            cartBadge: 1,
+            onTap: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Cart'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
     expect(find.text('3'), findsNothing);
   });
 }

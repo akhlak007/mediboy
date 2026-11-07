@@ -16,7 +16,7 @@ class MediboyBottomNav extends StatelessWidget {
     super.key,
     required this.currentIndex,
     required this.onTap,
-    this.cartBadge = 3,
+    this.cartBadge = 0,
     this.showAuthenticatedBadges = true,
   });
 

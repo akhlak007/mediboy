@@ -17,6 +17,7 @@ import '../../../core/widgets/app_text_field.dart';
 import '../../address/presentation/providers/address_provider.dart';
 import '../../auth/domain/models/user_model.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
+import '../../cart/presentation/providers/cart_provider.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -27,6 +28,7 @@ class ProfilePage extends ConsumerWidget {
     final user = auth.user;
     final onboardingProfile = ref.watch(activeAddressProvider).valueOrNull;
     final signedIn = auth.status == AuthStatus.authenticated && user != null;
+    final cart = ref.watch(cartProvider);
 
     final profileName = onboardingProfile?.fullName.trim().isNotEmpty == true
         ? onboardingProfile!.fullName.trim()
@@ -75,8 +77,9 @@ class ProfilePage extends ConsumerWidget {
         ),
         bottomNavigationBar: MediboyBottomNav(
           currentIndex: 4,
+          cartBadge: cart.uniqueItemCount,
           showAuthenticatedBadges: false,
-          onTap: (index) => _navigate(context, index),
+          onTap: (index) => _navigate(context, index, false),
         ),
       );
     }
@@ -138,13 +141,18 @@ class ProfilePage extends ConsumerWidget {
       ),
       bottomNavigationBar: MediboyBottomNav(
         currentIndex: 4,
-        cartBadge: 3,
-        onTap: (index) => _navigate(context, index),
+        cartBadge: cart.uniqueItemCount,
+        showAuthenticatedBadges: signedIn,
+        onTap: (index) => _navigate(context, index, signedIn),
       ),
     );
   }
 
-  static void _navigate(BuildContext context, int index) {
+  static void _navigate(BuildContext context, int index, bool isAuthenticated) {
+    if (index == 4 && !isAuthenticated) {
+      context.goNamed(RouteNames.login);
+      return;
+    }
     const routes = [
       RouteNames.home,
       RouteNames.cart,
