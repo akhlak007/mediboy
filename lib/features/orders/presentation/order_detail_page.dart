@@ -264,31 +264,19 @@ class OrderDetailPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.credit_card_outlined,
-                    size: 22,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Payment Summary',
-                    style: AppTypography.h3.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                      fontSize: 18,
-                    ),
-                  ),
-                ],
+              const Icon(
+                Icons.credit_card_outlined,
+                size: 22,
+                color: AppColors.primary,
               ),
+              const SizedBox(width: 8),
               Text(
-                'Payment Breakdown / History',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w500,
+                'Payment Summary',
+                style: AppTypography.h3.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                  fontSize: 18,
                 ),
               ),
             ],

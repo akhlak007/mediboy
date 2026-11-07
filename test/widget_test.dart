@@ -1259,7 +1259,6 @@ void main() {
     expect(find.text('Recipient'), findsOneWidget);
     expect(find.text('Address'), findsOneWidget);
     expect(find.text('Payment Summary'), findsOneWidget);
-    expect(find.text('Payment Breakdown / History'), findsOneWidget);
     expect(find.text('Subtotal'), findsOneWidget);
     expect(find.text('Delivery'), findsOneWidget);
     expect(find.text('MRP Total'), findsOneWidget);

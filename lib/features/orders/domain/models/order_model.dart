@@ -150,26 +150,38 @@ class OrderModel {
   bool get hasOutstandingPrepaid => requiredPrepaid || prepaidBalance > 0;
 
   String get paymentMethodDisplay {
-    final raw = paymentMethodRaw.trim();
-    if (raw.isNotEmpty) {
-      final normalized = raw.toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ');
-      if (normalized == 'cod' || normalized == 'cash on delivery') return 'COD';
-      if (normalized == 'bkash') return 'bKash';
-      if (normalized == 'nagad') return 'Nagad';
-      if (normalized == 'rocket') return 'Rocket';
-      if (normalized == 'cash') return 'Cash';
-      if (normalized == 'online' || normalized == 'online payment') return 'Online';
-      if (normalized == 'card' || normalized == 'card payment') return 'Card Payment';
-      if (normalized == 'bank transfer') return 'Bank Transfer';
-      if (normalized == 'wallet') return 'Wallet';
-      if (raw.length <= 4 && raw == raw.toLowerCase()) return raw.toUpperCase();
-      return raw.split(RegExp(r'[\s_]+')).map((w) {
-        if (w.isEmpty) return '';
-        if (w.toLowerCase() == 'cod') return 'COD';
-        return w[0].toUpperCase() + w.substring(1).toLowerCase();
-      }).join(' ');
+    final raw = paymentMethodRaw.trim().toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ');
+    if (raw == 'online' ||
+        raw == 'online payment' ||
+        raw == 'bkash' ||
+        raw == 'nagad' ||
+        raw == 'rocket' ||
+        raw == 'card' ||
+        raw == 'card payment' ||
+        raw == 'bank transfer' ||
+        raw == 'sslcommerz' ||
+        raw == 'prepaid') {
+      return 'Online';
     }
-    return paymentMethod.label;
+    if (raw == 'cod' ||
+        raw == 'cash' ||
+        raw == 'cash on delivery') {
+      return 'COD';
+    }
+    switch (paymentMethod) {
+      case PaymentMethod.online:
+      case PaymentMethod.bKash:
+      case PaymentMethod.nagad:
+      case PaymentMethod.rocket:
+      case PaymentMethod.cardPayment:
+      case PaymentMethod.bankTransfer:
+      case PaymentMethod.prepaid:
+        return 'Online';
+      case PaymentMethod.cash:
+      case PaymentMethod.cashOnDelivery:
+      default:
+        return 'COD';
+    }
   }
 
   OrderModel copyWith({
