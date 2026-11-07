@@ -689,12 +689,6 @@ class _MenuCard extends StatelessWidget {
         () => context.pushNamed(RouteNames.notifications),
       ),
       ('Help & Support', Icons.help_outline_rounded, Colors.green, onSupport),
-      (
-        'About Mediboy',
-        Icons.info_outline_rounded,
-        Colors.blue,
-        () => context.pushNamed(RouteNames.about),
-      ),
     ];
     return _Card(
       padding: EdgeInsets.zero,
@@ -810,7 +804,7 @@ class _ChangePasswordFormState extends ConsumerState<_ChangePasswordForm> {
         _isSaving = false;
         _errorMessage = error is ApiException
             ? error.message
-            : 'Unable to change your password. Please try again.';
+            : error.toString().replaceFirst('Exception: ', '');
       });
     }
   }
@@ -866,10 +860,35 @@ class _ChangePasswordFormState extends ConsumerState<_ChangePasswordForm> {
         ),
         if (_errorMessage != null) ...[
           const SizedBox(height: AppSpacing.spaceSm),
-          Text(
-            _errorMessage!,
-            style: AppTypography.caption.copyWith(
-              color: AppColors.statusCancelledForeground,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.statusCancelledBg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: AppColors.statusCancelledForeground.withValues(
+                  alpha: 0.3,
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 16,
+                  color: AppColors.statusCancelledForeground,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _errorMessage!,
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.statusCancelledForeground,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

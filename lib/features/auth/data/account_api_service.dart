@@ -86,18 +86,70 @@ class AccountApiService {
     );
   }
 
-  Future<void> updatePassword({
+  Future<Map<String, dynamic>> updatePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
-    await _client.post(
+    final response = await _client.post(
       '/update_password',
       data: {
         // Backend field spelling follows the supplied API collection.
         'current_passowrd': currentPassword,
         'new_passowrd': newPassword,
+        'current_password': currentPassword,
+        'new_password': newPassword,
       },
     );
+    final raw = response.data;
+    if (raw is Map) {
+      final data = asJsonMap(raw, context: 'update password');
+      final success = data['success'];
+      final status = data['status'];
+      final msg = data['message']?.toString() ?? data['error']?.toString();
+
+      final isExplicitFailure = success == false ||
+          success == 0 ||
+          success == '0' ||
+          success == 'false' ||
+          status == false ||
+          status == 0 ||
+          status == '0' ||
+          status == 'false' ||
+          status?.toString().toLowerCase() == 'error' ||
+          status?.toString().toLowerCase() == 'failed' ||
+          status?.toString().toLowerCase() == 'fail' ||
+          (data['error'] != null && data['error'] != false && data['error'] != 0) ||
+          (data['errors'] != null && data['errors'] is Map && (data['errors'] as Map).isNotEmpty);
+
+      final isSuccess = success == true ||
+          success == 1 ||
+          success == '1' ||
+          success == 'true' ||
+          status == true ||
+          status == 1 ||
+          status == '1' ||
+          status == 'true' ||
+          status?.toString().toLowerCase() == 'success';
+
+      final lowerMsg = msg?.toLowerCase() ?? '';
+      final indicatesFailure = lowerMsg.contains('wrong') ||
+          lowerMsg.contains('not match') ||
+          lowerMsg.contains('incorrect') ||
+          lowerMsg.contains('invalid') ||
+          lowerMsg.contains('failed') ||
+          lowerMsg.contains('mismatch') ||
+          lowerMsg.contains('error');
+
+      if (isExplicitFailure || (!isSuccess && indicatesFailure)) {
+        throw ApiException(
+          msg ?? 'Incorrect current password. Please try again.',
+          statusCode: response.statusCode,
+          payload: data,
+        );
+      }
+      return data;
+    }
+    return const {};
   }
 
   Future<Map<String, dynamic>> updateProfile({

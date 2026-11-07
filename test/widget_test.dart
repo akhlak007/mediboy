@@ -1344,7 +1344,7 @@ void main() {
     expect(find.text('Change Password'), findsOneWidget);
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Help & Support'), findsOneWidget);
-    expect(find.text('About Mediboy'), findsOneWidget);
+    expect(find.text('About Mediboy'), findsNothing);
   });
 
   testWidgets('MyOrdersPage renders header and summary without overflow', (

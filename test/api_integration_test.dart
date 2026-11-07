@@ -214,10 +214,44 @@ void main() {
       );
 
       expect(stub.requests.single.path, '/update_password');
-      expect(stub.requests.single.data, {
-        'current_passowrd': 'current-secret',
-        'new_passowrd': 'new-secret',
-      });
+      expect(stub.requests.single.data['current_passowrd'], 'current-secret');
+      expect(stub.requests.single.data['new_passowrd'], 'new-secret');
+    },
+  );
+
+  test(
+    'password update exposes backend error message on failure envelope or status code',
+    () async {
+      for (final errorEnvelope in [
+        {'success': false, 'message': 'Current password does not match.'},
+        {'status': 0, 'message': 'Current password is wrong.'},
+        {'status': 'failed', 'message': 'Incorrect current password.'},
+        {
+          'message': 'The given data was invalid.',
+          'errors': {
+            'current_passowrd': ['Current password is not correct.'],
+          },
+        },
+      ]) {
+        final stub = _StubInterceptor((_) => errorEnvelope);
+        final service = AccountApiService(
+          _client(_MemoryTokenStore('api-token'), stub),
+        );
+
+        await expectLater(
+          service.updatePassword(
+            currentPassword: 'wrong-secret',
+            newPassword: 'new-secret',
+          ),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.message,
+              'message',
+              isNotEmpty,
+            ),
+          ),
+        );
+      }
     },
   );
 

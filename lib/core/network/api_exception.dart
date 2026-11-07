@@ -43,7 +43,20 @@ class ApiException implements Exception {
   static String? _messageFrom(Object? data) {
     if (data is String && data.trim().isNotEmpty) return data.trim();
     if (data is! Map) return null;
-    for (final key in const ['message', 'error', 'errors']) {
+    final errors = data['errors'];
+    if (errors is Map && errors.isNotEmpty) {
+      for (final entry in errors.values) {
+        if (entry is List && entry.isNotEmpty) {
+          final first = entry.first;
+          if (first != null && first.toString().trim().isNotEmpty) {
+            return first.toString().trim();
+          }
+        } else if (entry != null && entry.toString().trim().isNotEmpty) {
+          return entry.toString().trim();
+        }
+      }
+    }
+    for (final key in const ['message', 'error', 'msg', 'detail', 'details']) {
       final value = data[key];
       if (value is String && value.trim().isNotEmpty) return value.trim();
     }

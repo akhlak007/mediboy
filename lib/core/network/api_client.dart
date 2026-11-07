@@ -74,14 +74,25 @@ class ApiClient {
         final status = data['status'];
         final failed =
             success == false ||
+            success == 0 ||
+            success == '0' ||
+            success == 'false' ||
             status == false ||
-            status?.toString().toLowerCase() == 'error';
+            status == 0 ||
+            status == '0' ||
+            status == 'false' ||
+            status?.toString().toLowerCase() == 'error' ||
+            status?.toString().toLowerCase() == 'failed' ||
+            status?.toString().toLowerCase() == 'fail' ||
+            (data['error'] != null && data['error'] != false && data['error'] != 0) ||
+            (data['errors'] != null && data['errors'] is Map && (data['errors'] as Map).isNotEmpty);
         if (failed) {
           throw ApiException(
-            (data['message'] ??
-                    data['error'] ??
-                    'The request was unsuccessful.')
-                .toString(),
+            _extractMessage(data) ??
+                (data['message'] ??
+                        data['error'] ??
+                        'The request was unsuccessful.')
+                    .toString(),
             statusCode: response.statusCode,
             payload: data,
           );
@@ -91,5 +102,26 @@ class ApiClient {
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
+  }
+
+  static String? _extractMessage(Map data) {
+    final errors = data['errors'];
+    if (errors is Map && errors.isNotEmpty) {
+      for (final entry in errors.values) {
+        if (entry is List && entry.isNotEmpty) {
+          final first = entry.first;
+          if (first != null && first.toString().trim().isNotEmpty) {
+            return first.toString().trim();
+          }
+        } else if (entry != null && entry.toString().trim().isNotEmpty) {
+          return entry.toString().trim();
+        }
+      }
+    }
+    for (final key in const ['message', 'error', 'msg', 'detail', 'details']) {
+      final val = data[key];
+      if (val is String && val.trim().isNotEmpty) return val.trim();
+    }
+    return null;
   }
 }
