@@ -491,25 +491,33 @@ class OrderDetailPage extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            p.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A),
+                          Text.rich(
+                            TextSpan(
+                              text: p.brandName.isNotEmpty ? p.brandName : p.name,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0F172A),
+                              ),
+                              children: [
+                                if (p.strength.isNotEmpty) ...[
+                                  const TextSpan(text: ' '),
+                                  TextSpan(
+                                    text: p.strength.startsWith('(')
+                                        ? p.strength
+                                        : '(${p.strength})',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          if (p.strength.isNotEmpty)
-                            Text(
-                              '(${p.strength})',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          const SizedBox(height: 4),
-                          if (p.form.isNotEmpty)
+                          if (p.form.isNotEmpty) ...[
+                            const SizedBox(height: 4),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -528,37 +536,25 @@ class OrderDetailPage extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          ],
                           const SizedBox(height: 6),
                           // Qty Box
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
+                              horizontal: 10,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFEEF2FF),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Qty:',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF3730A3),
-                                  ),
-                                ),
-                                Text(
-                                  '${item.quantity}',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF3730A3),
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              'Qty: ${item.quantity}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF3730A3),
+                              ),
                             ),
                           ),
                         ],
