@@ -887,7 +887,20 @@ class _ChangePasswordFormState extends ConsumerState<_ChangePasswordForm> {
           );
       final msg = ApiClient.extractMessage(res);
       final lower = msg?.toLowerCase() ?? '';
-      final indicatesFailure = lower.contains('wrong') ||
+      final success = res['success'];
+      final status = res['status'];
+      final indicatesFailure = success == false ||
+          success == 0 ||
+          success == '0' ||
+          success == 'false' ||
+          status == false ||
+          status == 0 ||
+          status == '0' ||
+          status == 'false' ||
+          status?.toString().toLowerCase() == 'error' ||
+          status?.toString().toLowerCase() == 'failed' ||
+          status?.toString().toLowerCase() == 'fail' ||
+          lower.contains('wrong') ||
           lower.contains('not match') ||
           lower.contains("doesn't match") ||
           lower.contains("don't match") ||

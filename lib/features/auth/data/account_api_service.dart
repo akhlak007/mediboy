@@ -171,19 +171,27 @@ class AccountApiService {
           (lowerMsg.contains('current password') &&
               !lowerMsg.contains('success'));
 
-      final isExplicitSuccess = (success == true ||
-              success == 1 ||
-              success == '1' ||
-              success == 'true' ||
-              status == 'success' ||
-              status == 'ok') &&
+      final hasExplicitSuccessFlag = success == true ||
+          success == 1 ||
+          success == '1' ||
+          success == 'true' ||
+          status == true ||
+          status == 1 ||
+          status == '1' ||
+          status == 'true' ||
+          status?.toString().toLowerCase() == 'success' ||
+          status?.toString().toLowerCase() == 'ok';
+
+      final hasSuccessMessage = (lowerMsg.contains('success') ||
+              lowerMsg.contains('updated') ||
+              lowerMsg.contains('changed')) &&
           !indicatesFailure;
 
-      if (isExplicitFailure ||
-          indicatesFailure ||
-          (!isExplicitSuccess &&
-              msg != null &&
-              !lowerMsg.contains('success'))) {
+      final isSuccess = (hasExplicitSuccessFlag || hasSuccessMessage) &&
+          !isExplicitFailure &&
+          !indicatesFailure;
+
+      if (!isSuccess) {
         throw ApiException(
           msg ?? 'Incorrect current password. Please try again.',
           statusCode: response.statusCode,
