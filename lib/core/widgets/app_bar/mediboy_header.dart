@@ -357,7 +357,6 @@ class MediboyHeader extends StatelessWidget implements PreferredSizeWidget {
                     _HeaderIcon(
                       icon: Icons.notifications_none_rounded,
                       onTap: onNotificationTap,
-                      badge: 3,
                     ),
                     const SizedBox(width: 8),
                     _HeaderIcon(
