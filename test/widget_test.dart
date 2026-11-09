@@ -1155,9 +1155,7 @@ void main() {
     expect(find.text('Pending'), findsOneWidget);
     expect(find.text('Confirmed'), findsOneWidget);
     expect(find.text('Processing'), findsOneWidget);
-    expect(find.text('Packed'), findsOneWidget);
-    expect(find.text('Shipped'), findsOneWidget);
-    expect(find.text('Out for Delivery'), findsOneWidget);
+    expect(find.text('On way'), findsOneWidget);
     expect(find.text('Delivered'), findsOneWidget);
   });
 

@@ -18,20 +18,34 @@ class StatusStepper extends StatelessWidget {
       'Processing',
       AppColors.statusProcessingForeground,
     ),
-    (OrderStatus.packed, 'Packed', AppColors.statusPackedForeground),
-    (OrderStatus.shipped, 'Shipped', AppColors.statusShippedForeground),
     (
-      OrderStatus.outForDelivery,
-      'Out for Delivery',
-      AppColors.statusOutForDeliveryForeground,
+      OrderStatus.onTheWay,
+      'On way',
+      AppColors.statusOnTheWayForeground,
     ),
     (OrderStatus.delivered, 'Delivered', AppColors.statusDeliveredForeground),
   ];
 
   int get _activeStepIndex {
-    if (currentStatus == OrderStatus.onTheWay) return 5;
-    if (currentStatus == OrderStatus.readyForPickup) return 3;
-    return _steps.indexWhere((step) => step.$1 == currentStatus);
+    switch (currentStatus) {
+      case OrderStatus.pending:
+        return 0;
+      case OrderStatus.confirmed:
+        return 1;
+      case OrderStatus.processing:
+      case OrderStatus.packed:
+      case OrderStatus.readyForPickup:
+        return 2;
+      case OrderStatus.shipped:
+      case OrderStatus.outForDelivery:
+      case OrderStatus.onTheWay:
+        return 3;
+      case OrderStatus.delivered:
+        return 4;
+      default:
+        final idx = _steps.indexWhere((step) => step.$1 == currentStatus);
+        return idx >= 0 ? idx : 0;
+    }
   }
 
   bool get _isTerminalException => const {
@@ -47,8 +61,8 @@ class StatusStepper extends StatelessWidget {
     final activeIndex = _activeStepIndex.clamp(0, _steps.length - 1);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final contentWidth = constraints.maxWidth < 680
-            ? 680.0
+        final contentWidth = constraints.maxWidth < 420
+            ? 420.0
             : constraints.maxWidth;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,

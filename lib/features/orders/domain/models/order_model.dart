@@ -14,7 +14,7 @@ enum OrderStatus {
   returned('Returned'),
   refunded('Refunded'),
   // Retained for compatibility with previously stored local orders.
-  onTheWay('Out for Delivery');
+  onTheWay('On Way');
 
   final String label;
   const OrderStatus(this.label);
