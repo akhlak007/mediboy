@@ -254,6 +254,39 @@ void main() {
     expect(fieldNames, contains('prescription'));
     expect(fieldNames, contains('Files[0]'));
   });
+
+  test('prescriptions are always sorted in id DESC order', () async {
+    final service = _FakeMultiPrescriptionApiService();
+    final container = ProviderContainer(
+      overrides: [
+        liveApiEnabledProvider.overrideWithValue(true),
+        prescriptionApiServiceProvider.overrideWithValue(service),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(prescriptionProvider.notifier).load();
+
+    final ids = container
+        .read(prescriptionProvider)
+        .items
+        .map((p) => p.id)
+        .toList();
+    expect(ids, ['105', '20', '3', '1']);
+  });
+}
+
+class _FakeMultiPrescriptionApiService extends PrescriptionApiService {
+  _FakeMultiPrescriptionApiService()
+    : super(ApiClient(tokenStore: const NoTokenStore()));
+
+  @override
+  Future<List<Map<String, dynamic>>> prescriptions() async => const [
+    {'id': '1', 'name': 'rx1.png'},
+    {'id': '20', 'name': 'rx20.png'},
+    {'id': '3', 'name': 'rx3.png'},
+    {'id': '105', 'name': 'rx105.png'},
+  ];
 }
 
 class _FakePrescriptionApiService extends PrescriptionApiService {

@@ -350,7 +350,7 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
       }
       final remainingSelection = {...originalSelection}..remove(id);
       state = state.copyWith(
-        items: items,
+        items: _sortPrescriptionsDesc(items),
         selectedIds: remainingSelection,
         isBusy: false,
         clearError: true,
@@ -607,7 +607,7 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
         records[key] = item;
       }
     }
-    return records.values.toList();
+    return _sortPrescriptionsDesc(records.values);
   }
 
   void _replaceRecords(
@@ -615,20 +615,58 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
     required Set<String> selectedValues,
     bool isBusy = false,
   }) {
-    final selectedIds = records
+    final sortedRecords = _sortPrescriptionsDesc(records);
+    final selectedIds = sortedRecords
         .where((item) => selectedValues.contains(item.selectionValue))
         .map((item) => item.id)
         .toSet();
-    final matchedValues = records
+    final matchedValues = sortedRecords
         .where((item) => selectedIds.contains(item.id))
         .map((item) => item.selectionValue)
         .toSet();
     state = PrescriptionState(
-      items: records,
+      items: sortedRecords,
       selectedIds: selectedIds,
       selectedUploadValues: selectedValues.difference(matchedValues),
       isBusy: isBusy,
     );
+  }
+
+  static int _comparePrescriptionRecordsDesc(
+    PrescriptionRecord a,
+    PrescriptionRecord b,
+  ) {
+    final aId = a.id.trim();
+    final bId = b.id.trim();
+    if (aId.isEmpty && bId.isEmpty) return 0;
+    if (aId.isEmpty) return -1;
+    if (bId.isEmpty) return 1;
+
+    final aInt = int.tryParse(aId);
+    final bInt = int.tryParse(bId);
+    if (aInt != null && bInt != null) {
+      return bInt.compareTo(aInt);
+    }
+
+    final aDigits = RegExp(r'\d+').firstMatch(aId)?.group(0);
+    final bDigits = RegExp(r'\d+').firstMatch(bId)?.group(0);
+    if (aDigits != null && bDigits != null && aDigits != bDigits) {
+      final aNum = int.tryParse(aDigits);
+      final bNum = int.tryParse(bDigits);
+      if (aNum != null && bNum != null) {
+        return bNum.compareTo(aNum);
+      }
+    }
+
+    return bId.compareTo(aId);
+  }
+
+  static List<PrescriptionRecord> _sortPrescriptionsDesc(
+    Iterable<PrescriptionRecord> records,
+  ) {
+    final list = records.toList();
+    list.sort(_comparePrescriptionRecordsDesc);
+    return list;
   }
 
   Future<bool> _persist(
