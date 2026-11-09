@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http_parser/http_parser.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
@@ -99,9 +100,13 @@ class PrescriptionApiService {
       if (await file.length() > maxFileBytes) {
         throw ApiException('${_fileName(path)} is larger than 10 MB.');
       }
+      final mimeType = extension == 'png'
+          ? MediaType('image', 'png')
+          : MediaType('image', 'jpeg');
       fields['Files[$index]'] = await MultipartFile.fromFile(
         path,
         filename: _fileName(path),
+        contentType: mimeType,
       );
     }
     return FormData.fromMap(fields);
@@ -129,23 +134,38 @@ class PrescriptionApiService {
 
     final firstPath = filePaths.first;
     final firstFileName = _fileName(firstPath);
+    final firstExt = firstFileName.split('.').last.toLowerCase();
+    final firstMime = firstExt == 'png'
+        ? MediaType('image', 'png')
+        : MediaType('image', 'jpeg');
 
     final fields = <String, dynamic>{
-      'file': await MultipartFile.fromFile(firstPath, filename: firstFileName),
+      'file': await MultipartFile.fromFile(
+        firstPath,
+        filename: firstFileName,
+        contentType: firstMime,
+      ),
       'prescription': await MultipartFile.fromFile(
         firstPath,
         filename: firstFileName,
+        contentType: firstMime,
       ),
     };
 
     for (var index = 0; index < filePaths.length; index++) {
+      final ext = _fileName(filePaths[index]).split('.').last.toLowerCase();
+      final mime = ext == 'png'
+          ? MediaType('image', 'png')
+          : MediaType('image', 'jpeg');
       fields['Files[$index]'] = await MultipartFile.fromFile(
         filePaths[index],
         filename: _fileName(filePaths[index]),
+        contentType: mime,
       );
       fields['files[$index]'] = await MultipartFile.fromFile(
         filePaths[index],
         filename: _fileName(filePaths[index]),
+        contentType: mime,
       );
     }
 

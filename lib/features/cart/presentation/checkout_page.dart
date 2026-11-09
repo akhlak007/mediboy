@@ -715,21 +715,30 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     try {
       result = await FilePicker.platform.pickFiles(
         allowMultiple: true,
-        type: FileType.custom,
-        allowedExtensions: const ['jpg', 'jpeg', 'png'],
+        type: FileType.image,
         withData: true,
       );
     } catch (e) {
-      debugPrint('[Checkout] Custom file picker exception: $e, trying any');
+      debugPrint('[Checkout] Image file picker exception: $e, trying custom');
       try {
         result = await FilePicker.platform.pickFiles(
           allowMultiple: true,
-          type: FileType.any,
+          type: FileType.custom,
+          allowedExtensions: const ['jpg', 'jpeg', 'png'],
           withData: true,
         );
       } catch (e2) {
-        debugPrint('[Checkout] Any file picker exception: $e2');
-        result = null;
+        debugPrint('[Checkout] Custom file picker exception: $e2, trying any');
+        try {
+          result = await FilePicker.platform.pickFiles(
+            allowMultiple: true,
+            type: FileType.any,
+            withData: true,
+          );
+        } catch (e3) {
+          debugPrint('[Checkout] Any file picker exception: $e3');
+          result = null;
+        }
       }
     }
     if (result == null || result.files.isEmpty || !mounted) return false;
@@ -740,7 +749,30 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final paths = <String>[];
 
     for (final file in result.files) {
-      final ext = (file.extension ?? file.name.split('.').last).toLowerCase();
+      var ext = (file.extension ?? '').toLowerCase();
+      if (ext.isEmpty && file.name.contains('.')) {
+        ext = file.name.split('.').last.toLowerCase();
+      }
+      if (ext.isEmpty && file.path != null && file.path!.contains('.')) {
+        ext = file.path!.split('.').last.toLowerCase();
+      }
+      if (!allowedExtensions.contains(ext)) {
+        final bytes = file.bytes ??
+            (file.path != null && File(file.path!).existsSync()
+                ? File(file.path!).readAsBytesSync()
+                : null);
+        if (bytes != null && bytes.length >= 4) {
+          if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+            ext = 'jpg';
+          } else if (bytes[0] == 0x89 &&
+              bytes[1] == 0x50 &&
+              bytes[2] == 0x4E &&
+              bytes[3] == 0x47) {
+            ext = 'png';
+          }
+        }
+      }
+
       if (!allowedExtensions.contains(ext)) {
         _showError('Prescription files must be JPG, JPEG, or PNG.');
         return false;
@@ -752,11 +784,24 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       if (file.path != null &&
           file.path!.isNotEmpty &&
           await File(file.path!).exists()) {
-        paths.add(file.path!);
+        final pathLower = file.path!.toLowerCase();
+        if (pathLower.endsWith('.jpg') ||
+            pathLower.endsWith('.jpeg') ||
+            pathLower.endsWith('.png')) {
+          paths.add(file.path!);
+        } else {
+          final sanitized = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+          final tempFile = File(
+            '${tempDir.path}/rx_${DateTime.now().microsecondsSinceEpoch}_$sanitized.$ext',
+          );
+          await File(file.path!).copy(tempFile.path);
+          paths.add(tempFile.path);
+        }
       } else if (file.bytes != null) {
         final sanitized = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+        final dotExt = sanitized.toLowerCase().endsWith('.$ext') ? '' : '.$ext';
         final tempFile = File(
-          '${tempDir.path}/rx_${DateTime.now().microsecondsSinceEpoch}_$sanitized',
+          '${tempDir.path}/rx_${DateTime.now().microsecondsSinceEpoch}_$sanitized$dotExt',
         );
         await tempFile.writeAsBytes(file.bytes!);
         paths.add(tempFile.path);
