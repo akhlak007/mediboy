@@ -89,7 +89,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
           children: [
             Text('Upload Prescription', style: AppTypography.h2),
             Text(
-              'Upload a clear photo or PDF, then select it for an RX order.',
+              'Upload a clear photo, then select it for an RX order.',
               style: AppTypography.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -124,7 +124,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
                       ),
                     ),
                     Text(
-                      'JPG, JPEG, PNG or PDF • Maximum 2 MB',
+                      'JPG, JPEG, or PNG • Maximum 10 MB',
                       style: AppTypography.caption,
                     ),
                   ],
@@ -232,7 +232,7 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
       result = await FilePicker.platform.pickFiles(
         allowMultiple: true,
         type: FileType.custom,
-        allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+        allowedExtensions: const ['jpg', 'jpeg', 'png'],
         withData: true,
       );
     } catch (_) {
@@ -248,7 +248,8 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
     }
     if (result == null || result.files.isEmpty || !mounted) return;
 
-    const allowedExtensions = {'jpg', 'jpeg', 'png', 'pdf'};
+    const allowedExtensions = {'jpg', 'jpeg', 'png'};
+    const maxBytes = 10 * 1024 * 1024;
     final tempDir = await getTemporaryDirectory();
     final paths = <String>[];
 
@@ -258,7 +259,16 @@ class _PrescriptionsPageState extends ConsumerState<PrescriptionsPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Prescription files must be JPG, JPEG, PNG, or PDF.'),
+            content: Text('Prescription files must be JPG, JPEG, or PNG.'),
+          ),
+        );
+        return;
+      }
+      if (file.size > maxBytes) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${file.name} is larger than 10 MB.'),
           ),
         );
         return;

@@ -8,8 +8,8 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/json_utils.dart';
 
 class PrescriptionApiService {
-  static const int maxFileBytes = 2 * 1024 * 1024;
-  static const Set<String> allowedExtensions = {'jpg', 'jpeg', 'png', 'pdf'};
+  static const int maxFileBytes = 10 * 1024 * 1024;
+  static const Set<String> allowedExtensions = {'jpg', 'jpeg', 'png'};
 
   final ApiClient _client;
 
@@ -93,11 +93,11 @@ class PrescriptionApiService {
       final extension = _fileName(path).split('.').last.toLowerCase();
       if (!allowedExtensions.contains(extension)) {
         throw const ApiException(
-          'Prescription files must be JPG, JPEG, PNG, or PDF.',
+          'Prescription files must be JPG, JPEG, or PNG.',
         );
       }
       if (await file.length() > maxFileBytes) {
-        throw ApiException('${_fileName(path)} is larger than 2 MB.');
+        throw ApiException('${_fileName(path)} is larger than 10 MB.');
       }
       fields['Files[$index]'] = await MultipartFile.fromFile(
         path,
@@ -119,11 +119,11 @@ class PrescriptionApiService {
       final extension = _fileName(path).split('.').last.toLowerCase();
       if (!allowedExtensions.contains(extension)) {
         throw const ApiException(
-          'Prescription files must be JPG, JPEG, PNG, or PDF.',
+          'Prescription files must be JPG, JPEG, or PNG.',
         );
       }
       if (await file.length() > maxFileBytes) {
-        throw ApiException('${_fileName(path)} is larger than 2 MB.');
+        throw ApiException('${_fileName(path)} is larger than 10 MB.');
       }
     }
 

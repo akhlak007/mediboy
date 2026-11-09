@@ -593,14 +593,33 @@ void main() {
         contains('files[0]'),
       );
 
-      final large = File('${directory.path}/too-large.pdf');
+      final large = File('${directory.path}/too-large.png');
       await large.open(mode: FileMode.write).then((file) async {
         await file.truncate(PrescriptionApiService.maxFileBytes + 1);
         await file.close();
       });
       await expectLater(
         service.upload([large.path]),
-        throwsA(isA<ApiException>()),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.message,
+            'message',
+            contains('larger than 10 MB'),
+          ),
+        ),
+      );
+
+      final invalidExt = File('${directory.path}/invalid.pdf');
+      await invalidExt.writeAsBytes([1, 2]);
+      await expectLater(
+        service.upload([invalidExt.path]),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.message,
+            'message',
+            contains('must be JPG, JPEG, or PNG'),
+          ),
+        ),
       );
     },
   );

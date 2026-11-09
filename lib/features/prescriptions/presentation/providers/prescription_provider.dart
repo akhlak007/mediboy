@@ -149,8 +149,8 @@ final prescriptionProvider =
 
 class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
   static const _storageKeyPrefix = 'saved_prescriptions';
-  static const _maxFileBytes = 2 * 1024 * 1024;
-  static const _allowedExtensions = {'jpg', 'jpeg', 'png', 'pdf'};
+  static const _maxFileBytes = 10 * 1024 * 1024;
+  static const _allowedExtensions = {'jpg', 'jpeg', 'png'};
   final Ref _ref;
   String? _loadedOwnerId;
 
@@ -255,11 +255,11 @@ class PrescriptionNotifier extends StateNotifier<PrescriptionState> {
         final extension = fileName.split('.').last.toLowerCase();
         if (!_allowedExtensions.contains(extension)) {
           throw const _PrescriptionStorageException(
-            'Prescription files must be JPG, JPEG, PNG, or PDF.',
+            'Prescription files must be JPG, JPEG, or PNG.',
           );
         }
         if (await file.length() > _maxFileBytes) {
-          throw _PrescriptionStorageException('$fileName is larger than 2 MB.');
+          throw _PrescriptionStorageException('$fileName is larger than 10 MB.');
         }
       }
 

@@ -716,7 +716,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       result = await FilePicker.platform.pickFiles(
         allowMultiple: true,
         type: FileType.custom,
-        allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+        allowedExtensions: const ['jpg', 'jpeg', 'png'],
         withData: true,
       );
     } catch (e) {
@@ -734,14 +734,19 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
     if (result == null || result.files.isEmpty || !mounted) return false;
 
-    const allowedExtensions = {'jpg', 'jpeg', 'png', 'pdf'};
+    const allowedExtensions = {'jpg', 'jpeg', 'png'};
+    const maxBytes = 10 * 1024 * 1024;
     final tempDir = await getTemporaryDirectory();
     final paths = <String>[];
 
     for (final file in result.files) {
       final ext = (file.extension ?? file.name.split('.').last).toLowerCase();
       if (!allowedExtensions.contains(ext)) {
-        _showError('Prescription files must be JPG, JPEG, PNG, or PDF.');
+        _showError('Prescription files must be JPG, JPEG, or PNG.');
+        return false;
+      }
+      if (file.size > maxBytes) {
+        _showError('${file.name} is larger than 10 MB.');
         return false;
       }
       if (file.path != null &&
