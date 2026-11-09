@@ -1267,6 +1267,32 @@ void main() {
     expect(find.text('Due'), findsOneWidget);
     expect(find.text('Delivery Code'), findsOneWidget);
     expect(find.byType(StatusStepper), findsOneWidget);
+
+    // Complete Payment Now button is visible when requiredPrepaid is true
+    final paymentButton = find.text('Complete Payment Now');
+    expect(paymentButton, findsOneWidget);
+
+    // Tapping button opens Online Payment Instructions bottom sheet
+    await tester.ensureVisible(paymentButton);
+    await tester.tap(paymentButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Online Payment Instructions'), findsOneWidget);
+    expect(find.text('bKash'), findsOneWidget);
+    expect(find.text('Nagad'), findsOneWidget);
+    expect(find.text('01616815056'), findsNWidgets(2));
+    expect(find.text('Final Step'), findsOneWidget);
+    expect(find.text('Messenger Support'), findsOneWidget);
+    expect(find.text('Order ID:  '), findsOneWidget);
+    expect(find.text('#MB1024'), findsOneWidget);
+    expect(find.text('Last 4 digits of the sending number'), findsOneWidget);
+    expect(find.text('Sent amount'), findsOneWidget);
+    expect(find.text('Close'), findsOneWidget);
+
+    // Tapping Close dismisses the modal
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Online Payment Instructions'), findsNothing);
   });
 
   testWidgets('Profile Edit updates personal information locally', (

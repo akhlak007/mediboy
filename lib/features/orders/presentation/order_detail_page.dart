@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/router/route_names.dart';
 import '../../../core/providers/repository_providers.dart';
@@ -771,7 +774,510 @@ class OrderDetailPage extends ConsumerWidget {
               ],
             ),
           ),
+          if (order.requiredPrepaid || order.hasOutstandingPrepaid) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ElevatedButton.icon(
+                  key: const Key('make_payment_button'),
+                  onPressed: () => _showOnlinePaymentInstructions(context, order),
+                  icon: const Icon(
+                    Icons.credit_card_outlined,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                  label: const Text(
+                    'Complete Payment Now',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F172A),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  void _showOnlinePaymentInstructions(BuildContext context, OrderModel order) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (bottomSheetContext) =>
+          _OnlinePaymentInstructionsSheet(order: order),
+    );
+  }
+}
+
+class _OnlinePaymentInstructionsSheet extends StatelessWidget {
+  final OrderModel order;
+
+  const _OnlinePaymentInstructionsSheet({required this.order});
+
+  Future<void> _openMessenger(BuildContext context) async {
+    final messengerUri = Uri.parse(
+      'https://www.facebook.com/people/Mediboy/61568896701991/?rdid=Zizpb0knpjW5eh1Q&share_url=https%3A%2F%2Fwww.facebook.com%2Fshare%2F1CemAFPuc5%2F',
+    );
+    try {
+      final opened = await launchUrl(
+        messengerUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (opened || !context.mounted) return;
+    } catch (_) {
+      if (!context.mounted) return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Unable to open Messenger support link.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pendingAmount = order.resolvedDueAmount > 0
+        ? order.resolvedDueAmount
+        : (order.prepaidAmount > 0 ? order.prepaidAmount : order.grandTotal);
+    final pendingFormatted =
+        '৳${NumberFormat('#,##0.00').format(pendingAmount)}';
+    final orderDisplayId = order.orderNumber.startsWith('#')
+        ? order.orderNumber
+        : '#${order.orderNumber}';
+
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 560,
+            maxHeight: MediaQuery.of(context).size.height * 0.9,
+          ),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Modal Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 12, 14),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.credit_card_outlined,
+                        size: 24,
+                        color: Color(0xFF1E3A8A),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Online Payment Instructions',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: const Icon(
+                          Icons.close,
+                          color: Color(0xFF64748B),
+                          size: 22,
+                        ),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                // Content Body
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Card 1: Pending payment & options
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFE2E8F0),
+                              width: 1.2,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Container(
+                                  width: 4,
+                                  color: const Color(0xFF1E3A8A),
+                                ),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text.rich(
+                                          TextSpan(
+                                            text:
+                                                'You have a pending payment of ',
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              color: Color(0xFF334155),
+                                              height: 1.45,
+                                            ),
+                                            children: [
+                                              TextSpan(
+                                                text: pendingFormatted,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFF0F172A),
+                                                ),
+                                              ),
+                                              const TextSpan(
+                                                text:
+                                                    '. Please send payment to any of the following numbers and confirm via WhatsApp or Messenger after payment.',
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 16),
+                                        const _PaymentNumberRow(
+                                          badge: 'BK',
+                                          badgeBg: Color(0xFFFCE7F3),
+                                          badgeFg: Color(0xFFDB2777),
+                                          title: 'bKash',
+                                          number: '01616815056',
+                                        ),
+                                        const SizedBox(height: 10),
+                                        const _PaymentNumberRow(
+                                          badge: 'NG',
+                                          badgeBg: Color(0xFFFFEDD5),
+                                          badgeFg: Color(0xFFEA580C),
+                                          title: 'Nagad',
+                                          number: '01616815056',
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Card 2: Final Step
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFE2E8F0),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Final Step',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text.rich(
+                                TextSpan(
+                                  text:
+                                      'After sending the money, kindly message us on our ',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    color: Color(0xFF475569),
+                                    height: 1.45,
+                                  ),
+                                  children: [
+                                    WidgetSpan(
+                                      alignment: PlaceholderAlignment.middle,
+                                      child: InkWell(
+                                        onTap: () => _openMessenger(context),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: const [
+                                            Text(
+                                              'Messenger Support',
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF1E40AF),
+                                              ),
+                                            ),
+                                            SizedBox(width: 3),
+                                            Icon(
+                                              Icons.open_in_new_rounded,
+                                              size: 13,
+                                              color: Color(0xFF1E40AF),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const TextSpan(
+                                      text: ' with the following details:',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              _InstructionItem(
+                                index: '1',
+                                child: Row(
+                                  children: [
+                                    const Text(
+                                      'Order ID:  ',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                    Text(
+                                      orderDisplayId,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              const _InstructionItem(
+                                index: '2',
+                                child: Text(
+                                  'Last 4 digits of the sending number',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              const _InstructionItem(
+                                index: '3',
+                                child: Text(
+                                  'Sent amount',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Close button on the right
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFE2E8F0),
+                              foregroundColor: const Color(0xFF0F172A),
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 26,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text(
+                              'Close',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InstructionItem extends StatelessWidget {
+  final String index;
+  final Widget child;
+
+  const _InstructionItem({required this.index, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE0E7FF),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              index,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF3730A3),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaymentNumberRow extends StatelessWidget {
+  final String badge;
+  final Color badgeBg;
+  final Color badgeFg;
+  final String title;
+  final String number;
+
+  const _PaymentNumberRow({
+    required this.badge,
+    required this.badgeBg,
+    required this.badgeFg,
+    required this.title,
+    required this.number,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () async {
+        await Clipboard.setData(ClipboardData(text: number));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('$title number $number copied to clipboard'),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFF1F5F9)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: badgeBg,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                badge,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: badgeFg,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              number,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.content_copy_outlined,
+              size: 18,
+              color: Color(0xFF475569),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1003,12 +1509,10 @@ class _TypeBadge extends StatelessWidget {
 
 class _PaymentLineItem extends StatelessWidget {
   final String label;
-  final String? subtitle;
   final String value;
 
   const _PaymentLineItem({
     required this.label,
-    this.subtitle,
     required this.value,
   });
 
@@ -1017,26 +1521,13 @@ class _PaymentLineItem extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF475569),
-              ),
-            ),
-            if (subtitle != null)
-              Text(
-                subtitle!,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-          ],
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF475569),
+          ),
         ),
         Text(
           value,
