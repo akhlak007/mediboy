@@ -190,13 +190,18 @@ class ApiOrderRepositoryImpl implements OrderRepository {
         json['offer_total'] ?? json['offerTotal'] ?? json['discount_total'],
       ),
       deliveryFee: doubleValue(
-        json['delivery_fee'] ?? json['deliveryFee'] ?? json['delivery_charge'],
+        json['discount_delivery_fee'] ??
+            json['delivery_fee'] ??
+            json['deliveryFee'] ??
+            json['delivery_charge'],
       ),
       requiredPrepaid: boolValue(
         json['required_prepaid'] ?? json['requires_prepaid'],
       ),
       prepaidAmount: doubleValue(
-        json['prepaid_amount'] ?? json['paid_in_advance'],
+        json['pre_paid_amount'] ??
+            json['prepaid_amount'] ??
+            json['paid_in_advance'],
       ),
       prepaidBalance: doubleValue(
         json['prepaid_balance'] ??
@@ -219,19 +224,13 @@ class ApiOrderRepositoryImpl implements OrderRepository {
         fallback: 'home_delivery',
       ),
       subtotal: _optionalMoney(
-        json['sub_total'] ??
-            json['subtotal'] ??
+        json['subtotal'] ??
+            json['sub_total'] ??
             json['item_total'] ??
             json['items_total'] ??
             json['subTotal'],
       ),
-      paidAmount: _optionalMoney(
-        json['paid'] ??
-            json['paid_amount'] ??
-            json['amount_paid'] ??
-            json['paid_total'] ??
-            json['prepaid_amount'],
-      ),
+      paidAmount: _calculatePaidAmount(json),
       dueAmount: _optionalMoney(
         json['due'] ??
             json['due_amount'] ??
@@ -239,6 +238,33 @@ class ApiOrderRepositoryImpl implements OrderRepository {
             json['prepaid_balance'] ??
             json['prepaid_due'],
       ),
+    );
+  }
+
+  double? _calculatePaidAmount(Map<String, dynamic> json) {
+    final orderPayments = json['order_payments'] ?? json['orderPayments'];
+    if (orderPayments is List) {
+      double sum = 0.0;
+      for (final p in orderPayments) {
+        if (p is Map) {
+          final pStatus = p['status']?.toString().trim().toLowerCase();
+          if (pStatus == 'paid' ||
+              pStatus == 'success' ||
+              pStatus == 'complete' ||
+              pStatus == 'completed') {
+            sum += doubleValue(p['amount'] ?? p['paid_amount']);
+          }
+        }
+      }
+      return sum;
+    }
+    return _optionalMoney(
+      json['paid'] ??
+          json['paid_amount'] ??
+          json['amount_paid'] ??
+          json['paid_total'] ??
+          json['pre_paid_amount'] ??
+          json['prepaid_amount'],
     );
   }
 

@@ -283,11 +283,6 @@ class OrderDetailPage extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           _InfoBox(
-            label: 'Status',
-            child: _StatusBadge(status: order.status),
-          ),
-          const SizedBox(height: 10),
-          _InfoBox(
             label: 'Method',
             child: Text(
               order.paymentMethodDisplay,
@@ -310,25 +305,7 @@ class OrderDetailPage extends ConsumerWidget {
           const SizedBox(height: 12),
           _PaymentLineItem(
             label: 'Delivery',
-            subtitle: 'Delivery Fee',
             value: CurrencyFormatter.format(order.deliveryFee),
-          ),
-          if (order.offerTotal > 0) ...[
-            const SizedBox(height: 12),
-            _PaymentLineItem(
-              label: 'Offer Total',
-              value: CurrencyFormatter.format(order.offerTotal),
-            ),
-          ],
-          const SizedBox(height: 12),
-          _PaymentLineItem(
-            label: 'MRP Total',
-            value: CurrencyFormatter.format(order.resolvedMrpTotal),
-          ),
-          const SizedBox(height: 12),
-          _PaymentLineItem(
-            label: 'Prepaid Amount',
-            value: CurrencyFormatter.format(order.prepaidAmount),
           ),
           const SizedBox(height: 14),
           Row(
@@ -351,6 +328,11 @@ class OrderDetailPage extends ConsumerWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          _PaymentLineItem(
+            label: 'Prepaid amount',
+            value: CurrencyFormatter.format(order.prepaidAmount),
           ),
           const SizedBox(height: 12),
           Row(

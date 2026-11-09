@@ -1251,6 +1251,36 @@ void main() {
     );
   });
 
+  test('parses pre_paid_amount, discount_delivery_fee and sums paid order_payments', () async {
+    final stub = _StubInterceptor(
+      (_) => {
+        'orders': {
+          'data': [
+            {
+              ..._orderJson(status: 'confirmed'),
+              'discount_delivery_fee': '60.00',
+              'pre_paid_amount': '40.00',
+              'grand_total': '124.89',
+              'order_payments': [
+                {'amount': '30.00', 'status': 'paid'},
+                {'amount': '10.00', 'status': 'pending'},
+                {'amount': '10.00', 'status': 'paid'},
+              ],
+            },
+          ],
+        },
+      },
+    );
+    final repository = ApiOrderRepositoryImpl(
+      commerce: CommerceApiService(_client(_MemoryTokenStore('token'), stub)),
+    );
+    final order = (await repository.getOrderByNumber('654677'))!;
+    expect(order.deliveryFee, 60.00);
+    expect(order.prepaidAmount, 40.00);
+    expect(order.resolvedPaidAmount, 40.00);
+    expect(order.resolvedDueAmount, 84.89);
+  });
+
   test('non-pending and unknown order statuses cannot be cancelled', () async {
     Future<void> verify(String status) async {
       final stub = _StubInterceptor(

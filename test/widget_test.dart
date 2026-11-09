@@ -1261,11 +1261,8 @@ void main() {
     expect(find.text('Payment Summary'), findsOneWidget);
     expect(find.text('Subtotal'), findsOneWidget);
     expect(find.text('Delivery'), findsOneWidget);
-    expect(find.text('MRP Total'), findsOneWidget);
-    expect(find.text('Offer Total'), findsOneWidget);
-    expect(find.text('Delivery Fee'), findsOneWidget);
-    expect(find.text('Prepaid Amount'), findsOneWidget);
     expect(find.text('Grand Total'), findsOneWidget);
+    expect(find.text('Prepaid amount'), findsOneWidget);
     expect(find.text('Paid'), findsOneWidget);
     expect(find.text('Due'), findsOneWidget);
     expect(find.text('Delivery Code'), findsOneWidget);
