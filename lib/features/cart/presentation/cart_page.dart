@@ -232,12 +232,19 @@ class _CartPageState extends ConsumerState<CartPage> {
                                   final cartItem = item as dynamic;
                                   final p = cartItem.product as ProductModel;
                                   final quantity = cartItem.quantity as int;
-                                  final displayName =
-                                      p.name.toLowerCase().contains(
-                                        p.strength.toLowerCase(),
-                                      )
+                                  final strength = p.strength.trim();
+                                  var brand = p.brandName.trim();
+                                  if (brand.isEmpty) brand = p.name.trim();
+                                  if (brand.endsWith('-')) {
+                                    brand = brand
+                                        .substring(0, brand.length - 1)
+                                        .trim();
+                                  }
+                                  final displayName = p.name.contains(' - ')
                                       ? p.name
-                                      : '${p.name} - ${p.strength}';
+                                      : (strength.isNotEmpty
+                                          ? '$brand - $strength'
+                                          : brand);
                                   return _buildItemCard(
                                     id: p.id,
                                     name: displayName,
@@ -529,25 +536,21 @@ class _CartPageState extends ConsumerState<CartPage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Wrap(
-                        spacing: AppSpacing.spaceMd,
-                        runSpacing: AppSpacing.spaceXs,
-                        children: [
-                          Text(
-                            'Strength: $strength',
-                            style: AppTypography.caption,
+                      if (type.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          type.trim().toLowerCase(),
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textMuted,
                           ),
-                          Text('Type: $type', style: AppTypography.caption),
-                          Text(
-                            'Unit MRP: ${CurrencyFormatter.format(unitMrp)}',
-                            style: AppTypography.caption,
-                          ),
-                          Text(
-                            'Quantity: $quantity',
-                            style: AppTypography.caption,
-                          ),
-                        ],
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        'Unit Mrp : ৳ ${unitMrp == unitMrp.roundToDouble() ? unitMrp.toStringAsFixed(0) : unitMrp.toStringAsFixed(2)}   QTY : $quantity',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: 8),
 

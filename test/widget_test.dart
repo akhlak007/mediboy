@@ -1588,12 +1588,11 @@ void main() {
       expect(find.byType(DropdownButtonFormField<String>), findsNothing);
 
       // 2. Zone 2 - Scrollable Middle Section (Cart Items)
-      expect(find.text('Sergel 20 mg'), findsOneWidget);
-      expect(find.text('Ace XR 30 mg'), findsOneWidget);
-      expect(find.text('Strength: 20 mg'), findsOneWidget);
-      expect(find.text('Type: Capsule'), findsOneWidget);
-      expect(find.text('Unit MRP: ৳ 10.00'), findsOneWidget);
-      expect(find.text('Quantity: 20'), findsOneWidget);
+      expect(find.text('Sergel - 20 mg'), findsOneWidget);
+      expect(find.text('Ace XR - 30 mg'), findsOneWidget);
+      expect(find.text('capsule'), findsOneWidget);
+      expect(find.text('tablet'), findsOneWidget);
+      expect(find.text('Unit Mrp : ৳ 10   QTY : 20'), findsOneWidget);
       expect(find.text('Total: ৳ 200.00'), findsOneWidget);
       expect(find.text('Add More'), findsNWidgets(2));
 
@@ -1693,7 +1692,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Type: Powder for Oral Suspension'), findsOneWidget);
+    expect(find.text('powder for oral suspension'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
