@@ -84,38 +84,6 @@ class PrescriptionApiService {
     if (filePaths.isEmpty) {
       throw const ApiException('Select at least one prescription file.');
     }
-    final fields = <String, dynamic>{};
-    for (var index = 0; index < filePaths.length; index++) {
-      final path = filePaths[index];
-      final file = File(path);
-      if (!await file.exists()) {
-        throw ApiException('Prescription file not found: ${_fileName(path)}');
-      }
-      final extension = _fileName(path).split('.').last.toLowerCase();
-      if (!allowedExtensions.contains(extension)) {
-        throw const ApiException(
-          'Prescription files must be JPG, JPEG, or PNG.',
-        );
-      }
-      if (await file.length() > maxFileBytes) {
-        throw ApiException('${_fileName(path)} is larger than 10 MB.');
-      }
-      final mimeType = extension == 'png'
-          ? MediaType('image', 'png')
-          : MediaType('image', 'jpeg');
-      fields['Files[$index]'] = await MultipartFile.fromFile(
-        path,
-        filename: _fileName(path),
-        contentType: mimeType,
-      );
-    }
-    return FormData.fromMap(fields);
-  }
-
-  Future<FormData> _checkoutFormData(List<String> filePaths) async {
-    if (filePaths.isEmpty) {
-      throw const ApiException('Select at least one prescription file.');
-    }
     for (final path in filePaths) {
       final file = File(path);
       if (!await file.exists()) {
@@ -168,9 +136,11 @@ class PrescriptionApiService {
         contentType: mime,
       );
     }
-
     return FormData.fromMap(fields);
   }
+
+  Future<FormData> _checkoutFormData(List<String> filePaths) =>
+      _formData(filePaths);
 
   String _fileName(String path) => path.split(RegExp(r'[/\\]')).last;
 }

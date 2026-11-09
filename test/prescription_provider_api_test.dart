@@ -217,6 +217,8 @@ void main() {
     final fieldNames = capturedForm!.files.map((e) => e.key).toList();
     expect(fieldNames, contains('Files[0]'));
     expect(fieldNames, contains('Files[1]'));
+    expect(fieldNames, contains('files[0]'));
+    expect(fieldNames, contains('files[1]'));
   });
 
   test('PrescriptionApiService.uploadAndSelect builds file, prescription, and Files[0] for API #38', () async {

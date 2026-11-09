@@ -583,7 +583,14 @@ void main() {
       await service.upload([small.path]);
 
       final form = stub.requests.single.data as FormData;
-      expect(form.files.single.key, 'Files[0]');
+      expect(
+        form.files.map((entry) => entry.key),
+        contains('files[0]'),
+      );
+      expect(
+        form.files.map((entry) => entry.key),
+        contains('Files[0]'),
+      );
 
       await service.uploadAndSelect([small.path]);
 
