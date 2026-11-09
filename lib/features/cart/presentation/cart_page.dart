@@ -769,7 +769,7 @@ class _CartBottomFooter extends StatelessWidget {
   final double? deliveryFee;
   final ValueChanged<String> onDeliveryTypeChanged;
   final VoidCallback onFindPharmacy;
-  final VoidCallback onCheckout;
+  final VoidCallback? onCheckout;
 
   const _CartBottomFooter({
     required this.mrpTotal,
@@ -779,7 +779,7 @@ class _CartBottomFooter extends StatelessWidget {
     this.deliveryFee,
     required this.onDeliveryTypeChanged,
     required this.onFindPharmacy,
-    required this.onCheckout,
+    this.onCheckout,
   });
 
   @override
@@ -931,42 +931,29 @@ class _CartBottomFooter extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.spaceMd),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: hasSelectedPharmacy ? onCheckout : null,
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 44),
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.surfaceSecondary,
-                    elevation: 0,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadius.borderMd,
-                    ),
-                  ),
-                  child: const Text('Checkout'),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: onFindPharmacy,
+              icon: const Icon(Icons.storefront_outlined, size: 18),
+              label: const Text(
+                'Find Pharmacy',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(width: AppSpacing.spaceSm),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: onFindPharmacy,
-                  icon: const Icon(Icons.storefront_outlined, size: 18),
-                  label: const Text('Find Pharmacy'),
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 44),
-                    backgroundColor: AppColors.statusDeliveredForeground,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadius.borderMd,
-                    ),
-                  ),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 44),
+                backgroundColor: AppColors.statusDeliveredForeground,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                alignment: Alignment.center,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadius.borderMd,
                 ),
               ),
-            ],
+            ),
           ),
         ],
       ),

@@ -1549,7 +1549,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Your Cart is Empty'), findsOneWidget);
-    expect(find.text('Checkout'), findsOneWidget);
+    expect(find.text('Checkout'), findsNothing);
     expect(find.text('Find Pharmacy'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1596,7 +1596,7 @@ void main() {
       expect(find.text('Total: ৳ 200.00'), findsOneWidget);
       expect(find.text('Add More'), findsNWidgets(2));
 
-      // 3. Zone 3 - Fixed Bottom Section (Total, Delivery switcher, Checkout)
+      // 3. Zone 3 - Fixed Bottom Section (Total, Delivery switcher, Find Pharmacy)
       expect(find.text('Deliver to: '), findsNothing);
       expect(find.text('Home Delivery'), findsOneWidget);
       expect(find.text('Pickup'), findsOneWidget);
@@ -1604,7 +1604,7 @@ void main() {
       expect(find.text('Offer Total'), findsNothing);
       expect(find.text('Delivery Fee'), findsNothing);
       expect(find.text('Grand Total'), findsNothing);
-      expect(find.text('Checkout'), findsOneWidget);
+      expect(find.text('Checkout'), findsNothing);
       expect(find.text('Find Pharmacy'), findsOneWidget);
 
       final fullPageBody = tester.getSize(
