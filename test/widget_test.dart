@@ -726,11 +726,11 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Strength: 20 mg'), findsOneWidget);
-    expect(find.text('Type: Capsule'), findsOneWidget);
-    expect(find.text('Unit MRP: ৳ 10.00'), findsOneWidget);
-    expect(find.text('Quantity: 20'), findsOneWidget);
-    expect(find.text('Total: ৳ 200.00'), findsOneWidget);
+    expect(find.text('Sergel 20 mg'), findsOneWidget);
+    expect(find.text('৳ 10(unit mrp)'), findsOneWidget);
+    expect(find.text('Capsule'), findsOneWidget);
+    expect(find.text('Total : ৳ 200.00'), findsOneWidget);
+    expect(find.text('Qty : 20'), findsOneWidget);
     await tester.fling(find.byType(ListView), const Offset(0, -700), 1200);
     await tester.pumpAndSettle();
 
@@ -836,7 +836,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Type: Powder for Oral Suspension'), findsOneWidget);
+    expect(find.text('Powder for Oral Suspension'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

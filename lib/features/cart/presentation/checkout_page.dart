@@ -198,70 +198,129 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 child: Column(
                   children: [
                     ...cart.items.map(
-                      (item) => Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: AppSpacing.spaceMd,
-                        ),
-                        child: Row(
-                          children: [
-                            AppImage(
-                              imageUrl: item.product.imageUrl,
-                              width: 48,
-                              height: 48,
-                              borderRadius: AppRadius.borderSm,
-                            ),
-                            const SizedBox(width: AppSpacing.spaceMd),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.product.name,
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Strength: ${item.product.strength}',
-                                    style: AppTypography.caption,
-                                  ),
-                                  Text(
-                                    'Type: ${item.product.form}',
-                                    style: AppTypography.caption,
-                                  ),
-                                  Text(
-                                    'Unit MRP: ${CurrencyFormatter.format(item.product.mrp)}',
-                                    style: AppTypography.caption,
-                                  ),
-                                  Text(
-                                    'Quantity: ${item.quantity}',
-                                    style: AppTypography.caption,
-                                  ),
-                                  Text(
-                                    'Total: ${CurrencyFormatter.format(item.product.mrp * item.quantity)}',
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
+                      (item) {
+                        final name = item.product.name.trim();
+                        final strength = item.product.strength.trim();
+                        final title = strength.isNotEmpty &&
+                                !name.toLowerCase().contains(strength.toLowerCase())
+                            ? '$name $strength'
+                            : name;
+                        final unitMrp = item.product.mrp;
+                        final mrpFormatted = unitMrp == unitMrp.roundToDouble()
+                            ? unitMrp.toStringAsFixed(0)
+                            : unitMrp.toStringAsFixed(2);
+                        final form = item.product.form.trim();
+                        final isRx = item.product.requiresPrescription == true;
+                        final totalFormatted = CurrencyFormatter.format(
+                          item.product.mrp * item.quantity,
+                        );
+
+                        return Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: AppSpacing.spaceMd,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppImage(
+                                imageUrl: item.product.imageUrl,
+                                width: 48,
+                                height: 48,
+                                borderRadius: AppRadius.borderSm,
                               ),
-                            ),
-                            if (item.product.requiresPrescription == true)
-                              const Padding(
-                                padding: EdgeInsets.only(
-                                  right: AppSpacing.spaceSm,
-                                ),
-                                child: Text(
-                                  'Rx',
-                                  style: TextStyle(
-                                    color: AppColors.statusCancelledForeground,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                              const SizedBox(width: AppSpacing.spaceMd),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: Text(
+                                            title,
+                                            style: AppTypography.bodyMedium.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.spaceSm),
+                                        Flexible(
+                                          flex: 2,
+                                          child: Text(
+                                            '৳ $mrpFormatted(unit mrp)',
+                                            textAlign: TextAlign.end,
+                                            style: AppTypography.bodySmall.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: Text.rich(
+                                            TextSpan(
+                                              children: [
+                                                if (form.isNotEmpty)
+                                                  TextSpan(
+                                                    text: form,
+                                                    style: AppTypography.caption.copyWith(
+                                                      color: AppColors.textSecondary,
+                                                      fontWeight: FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                if (isRx) ...[
+                                                  if (form.isNotEmpty)
+                                                    const TextSpan(text: '  '),
+                                                  TextSpan(
+                                                    text: 'Rx (prescription required)',
+                                                    style: AppTypography.caption.copyWith(
+                                                      color: AppColors.statusCancelledForeground,
+                                                      fontWeight: FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.spaceSm),
+                                        Flexible(
+                                          flex: 2,
+                                          child: Text(
+                                            'Total : $totalFormatted',
+                                            textAlign: TextAlign.end,
+                                            style: AppTypography.bodySmall.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Qty : ${item.quantity}',
+                                      style: AppTypography.caption.copyWith(
+                                        color: AppColors.textSecondary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                     const Divider(),
                     _SummaryRow(
