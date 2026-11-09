@@ -33,6 +33,7 @@ import 'package:mediboy/features/home/presentation/home_page.dart';
 import 'package:mediboy/features/orders/domain/models/order_model.dart';
 import 'package:mediboy/features/orders/data/mock_order_repository_impl.dart';
 import 'package:mediboy/features/orders/presentation/my_orders_page.dart';
+import 'package:mediboy/features/orders/presentation/order_confirmation_dialog.dart';
 import 'package:mediboy/features/orders/presentation/order_detail_page.dart';
 import 'package:mediboy/features/pharmacy/domain/models/pharmacy_model.dart';
 import 'package:mediboy/features/product/domain/models/product_model.dart';
@@ -1234,6 +1235,55 @@ void main() {
       ),
     );
     expect(find.text('Cancel Order'), findsNothing);
+  });
+
+  testWidgets('Cancel order confirmation dialog asks user before cancelling', (
+    WidgetTester tester,
+  ) async {
+    bool? dialogResult;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                dialogResult = await showCancelOrderConfirmationDialog(
+                  context,
+                  '743654',
+                );
+              },
+              child: const Text('Show Dialog'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Open dialog
+    await tester.tap(find.text('Show Dialog'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cancel Order?'), findsOneWidget);
+    expect(
+      find.text(
+        'Are you sure you want to cancel order #743654? This action cannot be undone.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('No, Keep Order'), findsOneWidget);
+    expect(find.text('Yes, Cancel'), findsOneWidget);
+
+    // Dismiss with "No, Keep Order"
+    await tester.tap(find.text('No, Keep Order'));
+    await tester.pumpAndSettle();
+    expect(dialogResult, isFalse);
+
+    // Reopen and confirm with "Yes, Cancel"
+    await tester.tap(find.text('Show Dialog'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yes, Cancel'));
+    await tester.pumpAndSettle();
+    expect(dialogResult, isTrue);
   });
 
   testWidgets('Order Details maps the complete web information sections', (

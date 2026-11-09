@@ -258,7 +258,49 @@ class CommerceApiService {
 
   Future<List<Map<String, dynamic>>> orders() async {
     final response = await _client.get('/my_orders');
-    return _list(response.data, keys: const ['orders', 'data']);
+    final firstPageItems = _list(response.data, keys: const ['orders', 'data']);
+
+    int lastPage = 1;
+    final body = response.data;
+    if (body is Map) {
+      final ordersObj = body['orders'] ?? body['data'] ?? body;
+      if (ordersObj is Map) {
+        lastPage = int.tryParse(ordersObj['last_page']?.toString() ?? '') ?? 1;
+        if (lastPage == 1 &&
+            ordersObj['total'] != null &&
+            ordersObj['per_page'] != null) {
+          final total = int.tryParse(ordersObj['total'].toString()) ?? 0;
+          final perPage = int.tryParse(ordersObj['per_page'].toString()) ?? 10;
+          if (perPage > 0 && total > perPage) {
+            lastPage = (total / perPage).ceil();
+          }
+        }
+      }
+    }
+
+    if (lastPage <= 1) {
+      return firstPageItems;
+    }
+
+    final maxPagesToFetch = lastPage.clamp(1, 20);
+    final allItems = List<Map<String, dynamic>>.from(firstPageItems);
+    try {
+      final futures = <Future<dynamic>>[];
+      for (int p = 2; p <= maxPagesToFetch; p++) {
+        futures.add(
+          _client.get('/my_orders', queryParameters: {'page': p}),
+        );
+      }
+      final results = await Future.wait(futures);
+      for (final res in results) {
+        if (res != null && res.data != null) {
+          allItems.addAll(_list(res.data, keys: const ['orders', 'data']));
+        }
+      }
+    } catch (_) {
+      // If fetching subsequent pages fails, return whatever was collected
+    }
+    return allItems;
   }
 
   Future<void> cancelOrder(String orderId) async {

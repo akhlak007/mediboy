@@ -18,6 +18,7 @@ import '../../../core/widgets/loading_skeleton.dart';
 import '../../../core/widgets/status_stepper.dart';
 import '../domain/models/order_model.dart';
 import 'my_orders_page.dart';
+import 'order_confirmation_dialog.dart';
 
 final orderDetailProvider = FutureProvider.family((
   ref,
@@ -100,12 +101,28 @@ class OrderDetailPage extends ConsumerWidget {
                     label: 'Cancel Order',
                     variant: AppButtonVariant.danger,
                     onPressed: () async {
+                      final confirmed =
+                          await showCancelOrderConfirmationDialog(
+                        context,
+                        order.orderNumber,
+                      );
+                      if (confirmed != true) return;
                       await ref
                           .read(orderRepositoryProvider)
                           .cancelOrder(order.orderNumber);
                       ref.invalidate(orderDetailProvider(orderNumber));
                       ref.invalidate(ordersListProvider);
                       ref.invalidate(allOrdersProvider);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Order #${order.orderNumber} cancelled successfully.',
+                            ),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      }
                     },
                   ),
                   const SizedBox(height: AppSpacing.spaceLg),

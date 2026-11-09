@@ -17,6 +17,7 @@ import '../../../core/widgets/auth_required_state.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
 import '../domain/models/order_model.dart';
+import 'order_confirmation_dialog.dart';
 
 final orderFilterStatusProvider = StateProvider<OrderStatus?>((ref) => null);
 final orderSearchQueryProvider = StateProvider<String>((ref) => '');
@@ -271,11 +272,27 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                                           },
                                         ),
                                         onCancelOrder: () async {
+                                          final confirmed =
+                                              await showCancelOrderConfirmationDialog(
+                                            context,
+                                            order.orderNumber,
+                                          );
+                                          if (confirmed != true) return;
                                           await ref
                                               .read(orderRepositoryProvider)
                                               .cancelOrder(order.orderNumber);
                                           ref.invalidate(allOrdersProvider);
                                           ref.invalidate(ordersListProvider);
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Order #${order.orderNumber} cancelled successfully.',
+                                                ),
+                                                duration: const Duration(seconds: 2),
+                                              ),
+                                            );
+                                          }
                                         },
                                         onOrderAgain: () async {
                                           for (final item in order.items) {
