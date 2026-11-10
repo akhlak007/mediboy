@@ -1341,6 +1341,31 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.text('Online Payment Instructions'), findsNothing);
+
+    // Unpaid order should not render Payment History card
+    expect(find.text('Payment History'), findsNothing);
+  });
+
+  testWidgets('Order Details shows Payment History card when payments exist', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          orderRepositoryProvider.overrideWithValue(_PaidOrderRepository()),
+        ],
+        child: const MaterialApp(home: OrderDetailPage(orderNumber: '57')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delivery Information'), findsOneWidget);
+    expect(find.text('Payment History'), findsOneWidget);
+    expect(find.text('৳20.00'), findsOneWidget);
+    expect(find.text('wallet'), findsOneWidget);
+    expect(find.text('2026-11-09T11:15:00.000000Z'), findsOneWidget);
+    // One 'Paid' label in payment summary row + one badge in Payment History
+    expect(find.text('Paid'), findsAtLeastNWidgets(1));
   });
 
   testWidgets('Profile Edit updates personal information locally', (
@@ -2582,6 +2607,26 @@ class _FailOnceOrderRepository extends MockOrderRepositoryImpl {
     return super.getOrders(
       filterStatus: filterStatus,
       searchQuery: searchQuery,
+    );
+  }
+}
+
+class _PaidOrderRepository extends MockOrderRepositoryImpl {
+  @override
+  Future<OrderModel?> getOrderByNumber(String orderNumber) async {
+    final base = await super.getOrderByNumber('MB1025');
+    if (base == null) return null;
+    return base.copyWith(
+      paidAmount: 20.0,
+      payments: const [
+        OrderPaymentModel(
+          id: '1',
+          amount: 20.0,
+          method: 'wallet',
+          status: 'Paid',
+          date: '2026-11-09T11:15:00.000000Z',
+        ),
+      ],
     );
   }
 }

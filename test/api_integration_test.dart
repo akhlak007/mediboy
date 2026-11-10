@@ -1215,6 +1215,56 @@ void main() {
     expect(order.resolvedDueAmount, 50);
   });
 
+  test('order details parse order_payments into payment history', () async {
+    final stub = _StubInterceptor((request) {
+      if (request.path == '/my_orders') {
+        return {
+          'orders': {
+            'data': [
+              {
+                ..._orderJson(status: 'pending'),
+                'orderNo': '57',
+                'grand_total': '384.45',
+                'order_payments': [
+                  {
+                    'id': 11,
+                    'amount': '50.00',
+                    'payment_method': 'bKash',
+                    'status': 'pending',
+                    'created_at': '2026-11-09T11:10:00.000000Z',
+                  },
+                  {
+                    'id': 12,
+                    'amount': '20.00',
+                    'payment_method': 'wallet',
+                    'status': 'paid',
+                    'created_at': '2026-11-09T11:15:00.000000Z',
+                  },
+                ],
+              },
+            ],
+          },
+        };
+      }
+      return {'success': true};
+    });
+    final repository = ApiOrderRepositoryImpl(
+      commerce: CommerceApiService(_client(_MemoryTokenStore('token'), stub)),
+    );
+
+    final order = await repository.getOrderByNumber('57');
+
+    expect(order, isNotNull);
+    expect(order!.resolvedPaidAmount, 20.0);
+    expect(order.payments, hasLength(2));
+    expect(order.resolvedPayments, hasLength(1));
+    expect(order.resolvedPayments.first.id, '12');
+    expect(order.resolvedPayments.first.amount, 20.0);
+    expect(order.resolvedPayments.first.method, 'wallet');
+    expect(order.resolvedPayments.first.status, 'Paid');
+    expect(order.resolvedPayments.first.date, '2026-11-09T11:15:00.000000Z');
+  });
+
   test('order payment method and status variants are normalized', () async {
     Future<OrderModel> load(String method, String paymentStatus) async {
       final stub = _StubInterceptor(

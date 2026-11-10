@@ -66,6 +66,44 @@ class OrderItemModel {
   double get totalPrice => quantity * unitPrice;
 }
 
+class OrderPaymentModel {
+  final String? id;
+  final double amount;
+  final String method;
+  final String status;
+  final String date;
+
+  const OrderPaymentModel({
+    this.id,
+    required this.amount,
+    required this.method,
+    required this.status,
+    required this.date,
+  });
+
+  bool get isPaid {
+    final normalized = status.trim().toLowerCase();
+    return normalized == 'paid' ||
+        normalized == 'success' ||
+        normalized == 'complete' ||
+        normalized == 'completed';
+  }
+
+  OrderPaymentModel copyWith({
+    String? id,
+    double? amount,
+    String? method,
+    String? status,
+    String? date,
+  }) => OrderPaymentModel(
+    id: id ?? this.id,
+    amount: amount ?? this.amount,
+    method: method ?? this.method,
+    status: status ?? this.status,
+    date: date ?? this.date,
+  );
+}
+
 class OrderModel {
   final String? serverId;
   final String orderNumber;
@@ -94,6 +132,7 @@ class OrderModel {
   final double? subtotal;
   final double? paidAmount;
   final double? dueAmount;
+  final List<OrderPaymentModel> payments;
 
   const OrderModel({
     this.serverId,
@@ -123,6 +162,7 @@ class OrderModel {
     this.subtotal,
     this.paidAmount,
     this.dueAmount,
+    this.payments = const [],
   });
 
   int get itemCount => items.length;
@@ -146,6 +186,24 @@ class OrderModel {
       (paymentStatus == PaymentStatus.paid
           ? 0.0
           : (grandTotal - resolvedPaidAmount).clamp(0.0, double.infinity));
+
+  List<OrderPaymentModel> get resolvedPayments {
+    final paidEntries = payments.where((p) => p.isPaid).toList();
+    if (paidEntries.isNotEmpty) return paidEntries;
+    if (resolvedPaidAmount > 0) {
+      return [
+        OrderPaymentModel(
+          amount: resolvedPaidAmount,
+          method: paymentMethodRaw.isNotEmpty
+              ? paymentMethodRaw
+              : paymentMethodDisplay.toLowerCase(),
+          status: 'Paid',
+          date: date,
+        ),
+      ];
+    }
+    return const [];
+  }
 
   bool get hasOutstandingPrepaid => requiredPrepaid || prepaidBalance > 0;
 
@@ -195,6 +253,7 @@ class OrderModel {
     double? dueAmount,
     String? paymentMethodRaw,
     String? deliveryMethodRaw,
+    List<OrderPaymentModel>? payments,
   }) => OrderModel(
     serverId: serverId,
     orderNumber: orderNumber,
@@ -224,5 +283,6 @@ class OrderModel {
     subtotal: subtotal,
     paidAmount: paidAmount ?? this.paidAmount,
     dueAmount: dueAmount ?? this.dueAmount,
+    payments: payments ?? this.payments,
   );
 }

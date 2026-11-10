@@ -95,6 +95,12 @@ class OrderDetailPage extends ConsumerWidget {
                 _buildDeliveryInformationCard(context, order),
                 const SizedBox(height: AppSpacing.spaceLg),
 
+                // 6. Payment History Card (Shown when paid / payment records exist)
+                if (order.resolvedPayments.isNotEmpty) ...[
+                  _buildPaymentHistoryCard(context, order),
+                  const SizedBox(height: AppSpacing.spaceLg),
+                ],
+
                 // Cancel Action Button
                 if (isCancellable) ...[
                   AppButton(
@@ -829,6 +835,111 @@ class OrderDetailPage extends ConsumerWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentHistoryCard(BuildContext context, OrderModel order) {
+    return _StyledCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.history_rounded,
+                size: 22,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: AppSpacing.spaceSm),
+              Text(
+                'Payment History',
+                style: AppTypography.h3.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: order.resolvedPayments.length,
+            separatorBuilder: (_, __) => const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.spaceMd),
+              child: Divider(color: AppColors.surfaceSecondary, height: 1),
+            ),
+            itemBuilder: (context, index) {
+              final payment = order.resolvedPayments[index];
+              final amountStr =
+                  '৳${NumberFormat('#,##0.00').format(payment.amount)}';
+              final methodStr = payment.method.isNotEmpty
+                  ? payment.method
+                  : order.paymentMethodDisplay.toLowerCase();
+              final dateStr = payment.date.isNotEmpty
+                  ? payment.date
+                  : (order.date.isNotEmpty ? order.date : '');
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          amountStr,
+                          style: AppTypography.priceMain.copyWith(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.spaceXs),
+                        Text(
+                          methodStr,
+                          style: AppTypography.bodySmall.copyWith(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        if (dateStr.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.spaceXs),
+                          Text(
+                            dateStr,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.spaceMd),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSecondary,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      payment.status.isNotEmpty ? payment.status : 'Paid',
+                      style: AppTypography.bodySmall.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );

@@ -126,6 +126,7 @@ class ApiOrderRepositoryImpl implements OrderRepository {
         json['deliveryMethod'] ??
         deliveryJson['deliveryMethod'] ??
         deliveryJson['pickup_type'];
+    final payments = _payments(json);
     return OrderModel(
       serverId: _optionalString(json['id']),
       orderNumber: stringValue(
@@ -230,7 +231,7 @@ class ApiOrderRepositoryImpl implements OrderRepository {
             json['items_total'] ??
             json['subTotal'],
       ),
-      paidAmount: _calculatePaidAmount(json),
+      paidAmount: _calculatePaidAmount(json, payments),
       dueAmount: _optionalMoney(
         json['due'] ??
             json['due_amount'] ??
@@ -238,25 +239,63 @@ class ApiOrderRepositoryImpl implements OrderRepository {
             json['prepaid_balance'] ??
             json['prepaid_due'],
       ),
+      payments: payments,
     );
   }
 
-  double? _calculatePaidAmount(Map<String, dynamic> json) {
+  List<OrderPaymentModel> _payments(Map<String, dynamic> json) {
+    final rawPayments = json['order_payments'] ??
+        json['orderPayments'] ??
+        json['payments'] ??
+        json['payment_history'];
+    if (rawPayments is! List) return const [];
+    final list = <OrderPaymentModel>[];
+    for (final p in rawPayments) {
+      if (p is Map) {
+        final amount = doubleValue(p['amount'] ?? p['paid_amount']);
+        final methodRaw = stringValue(
+          p['payment_method'] ??
+              p['method'] ??
+              p['channel'] ??
+              p['type'] ??
+              p['payment_type'],
+        ).trim();
+        final method = methodRaw.isEmpty ? 'wallet' : methodRaw;
+        final statusRaw = stringValue(p['status']).trim();
+        final status = statusRaw.isEmpty
+            ? 'Paid'
+            : statusRaw[0].toUpperCase() + statusRaw.substring(1).toLowerCase();
+        final date = stringValue(
+          p['created_at'] ??
+              p['date'] ??
+              p['payment_date'] ??
+              p['updated_at'] ??
+              json['created_at'] ??
+              json['date'],
+        ).trim();
+        list.add(
+          OrderPaymentModel(
+            id: p['id']?.toString(),
+            amount: amount,
+            method: method,
+            status: status,
+            date: date,
+          ),
+        );
+      }
+    }
+    return list;
+  }
+
+  double? _calculatePaidAmount(
+    Map<String, dynamic> json,
+    List<OrderPaymentModel> parsedPayments,
+  ) {
     final orderPayments = json['order_payments'] ?? json['orderPayments'];
     if (orderPayments is List) {
-      double sum = 0.0;
-      for (final p in orderPayments) {
-        if (p is Map) {
-          final pStatus = p['status']?.toString().trim().toLowerCase();
-          if (pStatus == 'paid' ||
-              pStatus == 'success' ||
-              pStatus == 'complete' ||
-              pStatus == 'completed') {
-            sum += doubleValue(p['amount'] ?? p['paid_amount']);
-          }
-        }
-      }
-      return sum;
+      return parsedPayments
+          .where((p) => p.isPaid)
+          .fold<double>(0.0, (sum, p) => sum + p.amount);
     }
     return _optionalMoney(
       json['paid'] ??
