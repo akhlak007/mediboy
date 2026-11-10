@@ -153,35 +153,10 @@ class OrderDetailPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.shopping_bag_outlined,
-                    size: 22,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Information',
-                    style: AppTypography.h3.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                      fontSize: 18,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                'Order Summary',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+          const _CardSectionHeader(
+            icon: Icons.shopping_bag_outlined,
+            title: 'Information',
+            subtitle: 'Order Summary',
           ),
           const SizedBox(height: 16),
           _InfoBox(
@@ -285,27 +260,24 @@ class OrderDetailPage extends ConsumerWidget {
   }
 
   Widget _buildPaymentSummaryCard(BuildContext context, OrderModel order) {
+    final grandLabelStyle = AppTypography.bodyLarge.copyWith(
+      fontWeight: FontWeight.bold,
+      color: AppColors.textPrimary,
+    );
+    const grandValueStyle = TextStyle(
+      fontFamily: 'Inter',
+      fontSize: 22,
+      fontWeight: FontWeight.w900,
+      color: Color(0xFF1E1B4B),
+    );
+
     return _StyledCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.credit_card_outlined,
-                size: 22,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Payment Summary',
-                style: AppTypography.h3.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                  fontSize: 18,
-                ),
-              ),
-            ],
+          const _CardSectionHeader(
+            icon: Icons.credit_card_outlined,
+            title: 'Payment Summary',
           ),
           const SizedBox(height: 16),
           _InfoBox(
@@ -334,26 +306,11 @@ class OrderDetailPage extends ConsumerWidget {
             value: CurrencyFormatter.format(order.deliveryFee),
           ),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Grand Total',
-                style: AppTypography.bodyLarge.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              Text(
-                CurrencyFormatter.format(order.grandTotal),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF1E1B4B),
-                ),
-              ),
-            ],
+          _PaymentLineItem(
+            label: 'Grand Total',
+            value: CurrencyFormatter.format(order.grandTotal),
+            labelStyle: grandLabelStyle,
+            valueStyle: grandValueStyle,
           ),
           const SizedBox(height: 12),
           _PaymentLineItem(
@@ -361,50 +318,28 @@ class OrderDetailPage extends ConsumerWidget {
             value: CurrencyFormatter.format(order.prepaidAmount),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Paid',
-                style: AppTypography.bodyMedium.copyWith(
-                  color: const Color(0xFF64748B),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                CurrencyFormatter.format(order.resolvedPaidAmount),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0D9488),
-                ),
-              ),
-            ],
+          _PaymentLineItem(
+            label: 'Paid',
+            value: CurrencyFormatter.format(order.resolvedPaidAmount),
+            labelStyle: AppTypography.bodyMedium.copyWith(
+              color: const Color(0xFF64748B),
+              fontWeight: FontWeight.w500,
+            ),
+            valueStyle: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0D9488),
+            ),
           ),
           const SizedBox(height: 12),
           const Divider(color: Color(0xFFE2E8F0), thickness: 1),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Due',
-                style: AppTypography.bodyLarge.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              Text(
-                CurrencyFormatter.format(order.resolvedDueAmount),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF1E1B4B),
-                ),
-              ),
-            ],
+          _PaymentLineItem(
+            label: 'Due',
+            value: CurrencyFormatter.format(order.resolvedDueAmount),
+            labelStyle: grandLabelStyle,
+            valueStyle: grandValueStyle,
           ),
         ],
       ),
@@ -602,35 +537,10 @@ class OrderDetailPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 22,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Delivery Information',
-                    style: AppTypography.h3.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                      fontSize: 18,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                'Delivery Details',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+          const _CardSectionHeader(
+            icon: Icons.location_on_outlined,
+            title: 'Delivery Information',
+            subtitle: 'Delivery Details',
           ),
           const SizedBox(height: 16),
           // Recipient Box
@@ -729,41 +639,47 @@ class OrderDetailPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const Text(
-                            'Address',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF94A3B8),
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEEF2FF),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              order.deliveryMethodRaw.isNotEmpty
-                                  ? order.deliveryMethodRaw.toUpperCase()
-                                  : order.deliveryMethod
-                                      .toUpperCase()
-                                      .replaceAll(' ', '_'),
-                              style: const TextStyle(
-                                fontSize: 10,
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpacing.spaceSm,
+                          runSpacing: 4,
+                          children: [
+                            const Text(
+                              'Address',
+                              style: TextStyle(
+                                fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF3730A3),
+                                color: Color(0xFF94A3B8),
+                                letterSpacing: 0.5,
                               ),
                             ),
-                          ),
-                        ],
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEEF2FF),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                order.deliveryMethodRaw.isNotEmpty
+                                    ? order.deliveryMethodRaw.toUpperCase()
+                                    : order.deliveryMethod
+                                        .toUpperCase()
+                                        .replaceAll(' ', '_'),
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF3730A3),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -845,22 +761,9 @@ class OrderDetailPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.history_rounded,
-                size: 22,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: AppSpacing.spaceSm),
-              Text(
-                'Payment History',
-                style: AppTypography.h3.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
+          const _CardSectionHeader(
+            icon: Icons.history_rounded,
+            title: 'Payment History',
           ),
           const SizedBox(height: 18),
           ListView.separated(
@@ -1437,6 +1340,54 @@ class _StyledCard extends StatelessWidget {
   }
 }
 
+class _CardSectionHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+
+  const _CardSectionHeader({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Icon(icon, size: 22, color: AppColors.primary),
+        const SizedBox(width: AppSpacing.spaceSm),
+        Expanded(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.spaceSm,
+            runSpacing: 4,
+            children: [
+              Text(
+                title,
+                style: AppTypography.h3.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _InfoBox extends StatelessWidget {
   final String label;
   final String? subtitle;
@@ -1453,36 +1404,41 @@ class _InfoBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF475569),
-                  ),
-                ),
-                if (subtitle != null)
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    subtitle!,
+                    label,
                     style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF94A3B8),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF475569),
                     ),
                   ),
-              ],
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          child,
-        ],
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+              child: child,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1638,31 +1594,42 @@ class _TypeBadge extends StatelessWidget {
 class _PaymentLineItem extends StatelessWidget {
   final String label;
   final String value;
+  final TextStyle? labelStyle;
+  final TextStyle? valueStyle;
 
   const _PaymentLineItem({
     required this.label,
     required this.value,
+    this.labelStyle,
+    this.valueStyle,
   });
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: Color(0xFF475569),
+        Expanded(
+          child: Text(
+            label,
+            style: labelStyle ??
+                const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF475569),
+                ),
           ),
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF1E293B),
+        const SizedBox(width: AppSpacing.spaceSm),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: valueStyle ??
+                const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E293B),
+                ),
           ),
         ),
       ],

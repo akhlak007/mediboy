@@ -728,7 +728,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Sergel 20 mg'), findsOneWidget);
-    expect(find.text('৳ 10(unit mrp)'), findsOneWidget);
+    expect(find.text('MRP ৳ 10'), findsOneWidget);
     expect(find.text('Capsule'), findsOneWidget);
     expect(find.text('Total : ৳ 200.00'), findsOneWidget);
     expect(find.text('Qty : 20'), findsOneWidget);
@@ -904,6 +904,9 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('MRP ৳ 55'), findsOneWidget);
+    expect(find.textContaining('Tablet  Rx'), findsOneWidget);
+    expect(find.textContaining('prescription required'), findsNothing);
     await tester.fling(find.byType(ListView), const Offset(0, -650), 1200);
     await tester.pumpAndSettle();
 
@@ -1366,6 +1369,32 @@ void main() {
     expect(find.text('2026-11-09T11:15:00.000000Z'), findsOneWidget);
     // One 'Paid' label in payment summary row + one badge in Payment History
     expect(find.text('Paid'), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('Order Details renders without overflow on narrow phone viewports', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          orderRepositoryProvider.overrideWithValue(_PaidOrderRepository()),
+        ],
+        child: const MaterialApp(home: OrderDetailPage(orderNumber: '57')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delivery Information'), findsOneWidget);
+    expect(find.text('Delivery Details'), findsOneWidget);
+    expect(find.text('Payment History'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Profile Edit updates personal information locally', (

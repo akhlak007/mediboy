@@ -250,7 +250,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                         Flexible(
                                           flex: 2,
                                           child: Text(
-                                            '৳ $mrpFormatted(unit mrp)',
+                                            'MRP ৳ $mrpFormatted',
                                             textAlign: TextAlign.end,
                                             style: AppTypography.bodySmall.copyWith(
                                               fontWeight: FontWeight.w600,
@@ -281,7 +281,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                                   if (form.isNotEmpty)
                                                     const TextSpan(text: '  '),
                                                   TextSpan(
-                                                    text: 'Rx (prescription required)',
+                                                    text: 'Rx',
                                                     style: AppTypography.caption.copyWith(
                                                       color: AppColors.statusCancelledForeground,
                                                       fontWeight: FontWeight.w700,
