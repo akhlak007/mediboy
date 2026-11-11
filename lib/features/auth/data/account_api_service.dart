@@ -40,8 +40,14 @@ class AccountApiService {
     required String phone,
     required String password,
     required String otp,
-    int referenceBy = 1,
+    Object? referenceBy = 1,
   }) async {
+    final resolvedRefBy = switch (referenceBy) {
+      final String s when s.trim().isEmpty => 1,
+      final String s => int.tryParse(s.trim()) ?? s.trim(),
+      null => 1,
+      _ => referenceBy,
+    };
     final response = await _client.post(
       '/register',
       data: {
@@ -50,7 +56,7 @@ class AccountApiService {
         'phoneNumber': phone,
         'password': password,
         'termsConditions': 1,
-        'ref_by': referenceBy,
+        'ref_by': resolvedRefBy,
         'otp': otp,
       },
     );

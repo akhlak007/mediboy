@@ -165,8 +165,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String lastName,
     String phone,
     String password,
-    String otp,
-  ) async {
+    String otp, {
+    String? referralId,
+  }) async {
     _authGeneration++;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -177,6 +178,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         phone,
         password,
         otp,
+        referralId: referralId,
       );
       state = AuthState(status: AuthStatus.authenticated, user: user);
       String? bootstrapWarning;

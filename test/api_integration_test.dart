@@ -201,6 +201,53 @@ void main() {
   );
 
   test(
+    'registration forwards optional referral ID and falls back to login when token omitted',
+    () async {
+      final tokenStore = _MemoryTokenStore();
+      final stub = _StubInterceptor((request) {
+        if (request.path == '/register') {
+          return {
+            'success': true,
+            'user': {
+              'id': 99,
+              'firstName': 'Amina',
+              'lastName': 'Khan',
+              'phoneNumber': '01779160450',
+            },
+          };
+        }
+        if (request.path == '/login') {
+          return {
+            'token': 'login-fallback-token',
+            'user': {'id': 99, 'firstName': 'Amina', 'lastName': 'Khan'},
+          };
+        }
+        return {'success': true};
+      });
+      final repo = ApiAuthRepositoryImpl(
+        api: AccountApiService(_client(tokenStore, stub)),
+        tokenStore: tokenStore,
+      );
+
+      final user = await repo.register(
+        'Amina',
+        'Khan',
+        '01779160450',
+        'secret123',
+        '4321',
+        referralId: '42',
+      );
+
+      expect(user.id, '99');
+      expect(tokenStore.value, 'login-fallback-token');
+      expect(stub.requests.map((r) => r.path), ['/register', '/login']);
+      expect(stub.requests.first.data['ref_by'], 42);
+      expect(stub.requests.first.data['termsConditions'], 1);
+      expect(stub.requests.first.data['otp'], '4321');
+    },
+  );
+
+  test(
     'authenticated password update uses the existing API contract',
     () async {
       final stub = _StubInterceptor((_) => {'success': true});
@@ -1525,8 +1572,9 @@ class _ThrowingLogoutRepository implements AuthRepository {
     String lastName,
     String phone,
     String password,
-    String otp,
-  ) async => user;
+    String otp, {
+    String? referralId,
+  }) async => user;
 
   @override
   Future<void> sendRegistrationOtp(String phone) async {}

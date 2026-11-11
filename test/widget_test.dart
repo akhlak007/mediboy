@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mediboy/app/router/route_names.dart';
 import 'package:mediboy/core/theme/app_colors.dart';
 import 'package:mediboy/core/theme/app_spacing.dart';
@@ -182,7 +183,7 @@ void main() {
   });
 
   testWidgets(
-    'RegisterPage renders a centered account hero with a titleless AppBar',
+    'RegisterPage renders two-step registration hero and required fields',
     (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -194,14 +195,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(tester.widget<AppBar>(find.byType(AppBar)).title, isNull);
       expect(find.byIcon(Icons.person_add_outlined), findsOneWidget);
-      expect(find.text('Create Account'), findsNWidgets(2));
-      expect(find.text('Send OTP'), findsNothing);
+      expect(find.text('Create your account'), findsOneWidget);
       expect(
-        find.text('Order medicines & healthcare supplies in 45 minutes.'),
+        find.text('Join Mediboy to order medicines with ease.'),
         findsOneWidget,
       );
+      expect(find.text('First Name'), findsOneWidget);
+      expect(find.text('Last Name'), findsOneWidget);
+      expect(find.text('Phone Number'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Referral ID (Optional)'), findsOneWidget);
+      expect(find.byKey(const Key('register-terms-checkbox')), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Verification code'), findsNothing);
     },
   );
 
@@ -216,38 +224,170 @@ void main() {
         child: const MaterialApp(home: RegisterPage()),
       ),
     );
+    await tester.pumpAndSettle();
 
-    final passwordField = find.byType(EditableText).last;
+    final passwordField = find.descendant(
+      of: find.byKey(const Key('register-password')),
+      matching: find.byType(EditableText),
+    );
     expect(tester.widget<EditableText>(passwordField).obscureText, isTrue);
     await tester.tap(find.byTooltip('Show password'));
     await tester.pump(const Duration(milliseconds: 150));
     expect(tester.widget<EditableText>(passwordField).obscureText, isFalse);
   });
 
-  testWidgets('RegisterPage uses the required direct three-field flow', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(MockAuthRepositoryImpl()),
-        ],
-        child: const MaterialApp(home: RegisterPage()),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 500));
+  testWidgets(
+    'RegisterPage validates, sends OTP, supports resend/back, and registers',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    expect(find.text('Full Name'), findsOneWidget);
-    expect(find.text('Phone Number'), findsOneWidget);
-    expect(find.text('Password'), findsOneWidget);
-    expect(find.text('OTP Code'), findsNothing);
-    expect(find.text('Create Account'), findsNWidgets(2));
-    final fields = tester
-        .widgetList<TextFormField>(find.byType(TextFormField))
-        .toList();
-    expect(fields, hasLength(3));
-    expect(fields.every((field) => field.enabled != false), isTrue);
-  });
+      final repo = _RecordingAuthRepository();
+      final router = GoRouter(
+        initialLocation: '/register',
+        routes: [
+          GoRoute(
+            path: '/',
+            name: RouteNames.home,
+            builder: (_, __) => const Scaffold(body: Text('Home Destination')),
+          ),
+          GoRoute(
+            path: '/login',
+            name: RouteNames.login,
+            builder: (_, __) => const Scaffold(body: Text('Login Destination')),
+          ),
+          GoRoute(
+            path: '/register',
+            name: RouteNames.register,
+            builder: (_, __) => const RegisterPage(),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(repo),
+            addressRepositoryProvider.overrideWithValue(
+              MockAddressRepositoryImpl(),
+            ),
+            cartProvider.overrideWith((ref) => CartNotifier()),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Missing fields fails validation without calling API
+      final nextBtn = find.byKey(const Key('register-next-button'));
+      await tester.ensureVisible(nextBtn);
+      await tester.tap(nextBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('First name is required.'), findsOneWidget);
+      expect(repo.sentOtpPhones, isEmpty);
+
+      // Fill Step 1 form
+      await tester.enterText(
+        find.byKey(const Key('register-first-name')),
+        'Fazle',
+      );
+      await tester.enterText(
+        find.byKey(const Key('register-last-name')),
+        'Rabbi',
+      );
+      await tester.enterText(
+        find.byKey(const Key('register-phone')),
+        '01779160450',
+      );
+      await tester.enterText(
+        find.byKey(const Key('register-password')),
+        'password123',
+      );
+      await tester.enterText(
+        find.byKey(const Key('register-referral-id')),
+        '99',
+      );
+
+      // Unchecked terms checkbox stops submission
+      await tester.ensureVisible(nextBtn);
+      await tester.tap(nextBtn);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Please agree to the Terms and Conditions, Return Policy and Privacy Policy.',
+        ),
+        findsOneWidget,
+      );
+      expect(repo.sentOtpPhones, isEmpty);
+
+      // Accept terms and proceed to Step 2
+      final checkbox = find.byKey(const Key('register-terms-checkbox'));
+      await tester.ensureVisible(checkbox);
+      await tester.tap(checkbox);
+      await tester.pump();
+      await tester.ensureVisible(nextBtn);
+      await tester.tap(nextBtn);
+      await tester.pumpAndSettle();
+
+      expect(repo.sentOtpPhones, ['01779160450']);
+      expect(find.text('Verify your phone'), findsOneWidget);
+      expect(
+        find.text('We sent a verification code to 01779160450.'),
+        findsOneWidget,
+      );
+      expect(find.text('Verification code'), findsOneWidget);
+      expect(find.text('Verify & Register'), findsOneWidget);
+
+      // Resend OTP triggers another sendRegistrationOtp call
+      final resendBtn = find.byKey(const Key('register-resend-otp-button'));
+      await tester.ensureVisible(resendBtn);
+      await tester.tap(resendBtn);
+      await tester.pumpAndSettle();
+      expect(repo.sentOtpPhones, ['01779160450', '01779160450']);
+      expect(
+        find.text('A new verification code has been sent.'),
+        findsOneWidget,
+      );
+
+      // Change details returns cleanly to Step 1 with inputs preserved
+      final changeBtn = find.byKey(const Key('register-change-details-button'));
+      await tester.ensureVisible(changeBtn);
+      await tester.tap(changeBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Create your account'), findsOneWidget);
+      expect(find.text('Fazle'), findsOneWidget);
+
+      // Advance back to Step 2 and verify OTP submission
+      await tester.ensureVisible(nextBtn);
+      await tester.tap(nextBtn);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('register-otp-field')),
+        '4567',
+      );
+      final verifyBtn = find.byKey(const Key('register-verify-button'));
+      await tester.ensureVisible(verifyBtn);
+      await tester.tap(verifyBtn);
+      await tester.pumpAndSettle();
+
+      expect(repo.lastRegistered, {
+        'firstName': 'Fazle',
+        'lastName': 'Rabbi',
+        'phone': '01779160450',
+        'password': 'password123',
+        'otp': '4567',
+        'referralId': '99',
+      });
+      expect(find.text('Home Destination'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('ResetPasswordPage advances through OTP verification', (
     WidgetTester tester,
@@ -2656,6 +2796,41 @@ class _PaidOrderRepository extends MockOrderRepositoryImpl {
           date: '2026-11-09T11:15:00.000000Z',
         ),
       ],
+    );
+  }
+}
+
+class _RecordingAuthRepository extends MockAuthRepositoryImpl {
+  final List<String> sentOtpPhones = [];
+  Map<String, String?>? lastRegistered;
+
+  @override
+  Future<void> sendRegistrationOtp(String phone) async {
+    sentOtpPhones.add(phone);
+  }
+
+  @override
+  Future<UserModel> register(
+    String firstName,
+    String lastName,
+    String phone,
+    String password,
+    String otp, {
+    String? referralId,
+  }) async {
+    lastRegistered = {
+      'firstName': firstName,
+      'lastName': lastName,
+      'phone': phone,
+      'password': password,
+      'otp': otp,
+      'referralId': referralId,
+    };
+    return UserModel(
+      id: 'usr_recorded',
+      firstName: firstName,
+      lastName: lastName,
+      phone: phone,
     );
   }
 }

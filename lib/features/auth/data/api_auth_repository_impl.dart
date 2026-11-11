@@ -55,8 +55,9 @@ class ApiAuthRepositoryImpl implements AuthRepository {
     String lastName,
     String phone,
     String password,
-    String otp,
-  ) async {
+    String otp, {
+    String? referralId,
+  }) async {
     try {
       final response = await _api.register(
         firstName: firstName,
@@ -64,7 +65,16 @@ class ApiAuthRepositoryImpl implements AuthRepository {
         phone: phone,
         password: password,
         otp: otp,
+        referenceBy: referralId,
       );
+      final savedToken = await _tokenStore.read();
+      if (savedToken == null || savedToken.isEmpty) {
+        try {
+          await _api.login(phone, password);
+        } catch (_) {
+          // Proceed with registration response when register endpoint omits token.
+        }
+      }
       var user = _userFromResponse(response);
       if (user.id.isEmpty) {
         user = _userFromResponse(await _api.userDetails());

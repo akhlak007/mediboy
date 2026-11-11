@@ -35,8 +35,9 @@ class MockAuthRepositoryImpl implements AuthRepository {
     String lastName,
     String phone,
     String password,
-    String otp,
-  ) async {
+    String otp, {
+    String? referralId,
+  }) async {
     await Future.delayed(const Duration(milliseconds: 300));
     _currentUser = UserModel(
       id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
