@@ -1500,7 +1500,7 @@ void main() {
     expect(find.text('01616815056'), findsNWidgets(2));
     expect(find.text('Final Step'), findsOneWidget);
     expect(find.text('Messenger Support'), findsOneWidget);
-    expect(find.text('Order ID:  '), findsOneWidget);
+    expect(find.text('Order Number:  '), findsOneWidget);
     expect(find.text('#MB1024'), findsOneWidget);
     expect(find.text('Last 4 digits of the sending number'), findsOneWidget);
     expect(find.text('Sent amount'), findsOneWidget);

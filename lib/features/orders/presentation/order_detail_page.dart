@@ -1098,7 +1098,7 @@ class _OnlinePaymentInstructionsSheet extends StatelessWidget {
                                 child: Row(
                                   children: [
                                     const Text(
-                                      'Order ID:  ',
+                                      'Order Number:  ',
                                       style: TextStyle(
                                         fontSize: 14,
                                         color: Color(0xFF1E293B),
