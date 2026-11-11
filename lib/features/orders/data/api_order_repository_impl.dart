@@ -216,10 +216,7 @@ class ApiOrderRepositoryImpl implements OrderRepository {
             deliveryJson['deliveryCode'] ??
             deliveryJson['delivery_code'],
       ),
-      paymentMethodRaw: stringValue(
-        paymentRaw,
-        fallback: _payment(paymentRaw).label,
-      ),
+      paymentMethodRaw: stringValue(paymentRaw).trim(),
       deliveryMethodRaw: stringValue(
         deliveryRaw,
         fallback: 'home_delivery',

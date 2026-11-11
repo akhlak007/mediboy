@@ -23,9 +23,17 @@ class OrderCard extends StatelessWidget {
   bool get _isCancellable =>
       const {OrderStatus.pending, OrderStatus.confirmed}.contains(order.status);
 
-  bool get _isPrepaid =>
-      order.paymentMethod != PaymentMethod.cashOnDelivery &&
-      order.paymentMethod != PaymentMethod.cash;
+  bool get _isPrepaid {
+    final raw = order.paymentMethodRaw.trim().toLowerCase();
+    if (raw.isNotEmpty) {
+      return raw != 'cod' &&
+          raw != 'cash' &&
+          raw != 'cash_on_delivery' &&
+          raw != 'cash on delivery';
+    }
+    return order.paymentMethod != PaymentMethod.cashOnDelivery &&
+        order.paymentMethod != PaymentMethod.cash;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +171,7 @@ class OrderCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          order.paymentMethod.label,
+                          order.paymentMethodDisplay,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.caption.copyWith(

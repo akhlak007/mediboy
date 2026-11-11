@@ -579,7 +579,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       icon: Icon(Icons.credit_card_outlined),
                     ),
                   ],
-                  selected: {checkout.paymentMethod},
+                  selected: {
+                    checkout.deliveryMethod == DeliveryMethod.selfPickup ||
+                            (checkout.paymentMethod !=
+                                    PaymentMethod.cashOnDelivery &&
+                                checkout.paymentMethod != PaymentMethod.cash)
+                        ? PaymentMethod.online
+                        : PaymentMethod.cashOnDelivery,
+                  },
                   onSelectionChanged: (values) => ref
                       .read(checkoutProvider.notifier)
                       .setPaymentMethod(values.first),

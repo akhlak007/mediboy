@@ -1378,6 +1378,32 @@ void main() {
       ),
     );
     expect(find.text('Cancel Order'), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrderCard(
+            order: OrderModel(
+              orderNumber: '966586',
+              date: '2026-11-10',
+              time: '09:00 AM',
+              status: OrderStatus.pending,
+              paymentStatus: PaymentStatus.pending,
+              paymentMethod: PaymentMethod.cash,
+              paymentMethodRaw: 'cash',
+              grandTotal: 402.99,
+              pharmacy: dummyPharmacy,
+              items: const [
+                OrderItemModel(product: dummyProduct, quantity: 1, unitPrice: 10),
+              ],
+            ),
+            onViewDetails: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('cash'), findsOneWidget);
+    expect(find.text('COD'), findsNothing);
   });
 
   testWidgets('Cancel order confirmation dialog asks user before cancelling', (

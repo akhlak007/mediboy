@@ -780,7 +780,7 @@ class OrderDetailPage extends ConsumerWidget {
                   '৳${NumberFormat('#,##0.00').format(payment.amount)}';
               final methodStr = payment.method.isNotEmpty
                   ? payment.method
-                  : order.paymentMethodDisplay.toLowerCase();
+                  : order.paymentMethodDisplay;
               final dateStr = payment.date.isNotEmpty
                   ? payment.date
                   : (order.date.isNotEmpty ? order.date : '');

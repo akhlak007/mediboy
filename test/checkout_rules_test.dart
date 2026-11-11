@@ -256,9 +256,44 @@ void main() {
     );
     expect(result?['order_number'], 'API-ORDER-1');
   });
+
+  test('checkout sends cod for COD, online for Online/Card, and preserves user selection across initialize', () async {
+    final placedPayloads = <Map<String, dynamic>>[];
+    final container = _checkoutContainer(onPlaceOrder: placedPayloads.add);
+    addTearDown(container.dispose);
+    final subscription = container.listen(checkoutProvider, (_, __) {});
+    addTearDown(subscription.close);
+    final notifier = container.read(checkoutProvider.notifier);
+
+    await notifier.initialize(address, items);
+    await notifier.placeOrder(
+      address: address,
+      items: items,
+      priority: 'standard',
+      walletAmount: 0,
+      prescriptions: const [],
+    );
+    expect(placedPayloads.last['payment_method'], 'cod');
+
+    // Selecting Online / Card while initialize runs again must keep Online
+    notifier.setPaymentMethod(PaymentMethod.online);
+    await notifier.initialize(address, items);
+    expect(container.read(checkoutProvider).paymentMethod, PaymentMethod.online);
+
+    await notifier.placeOrder(
+      address: address,
+      items: items,
+      priority: 'standard',
+      walletAmount: 0,
+      prescriptions: const [],
+    );
+    expect(placedPayloads.last['payment_method'], 'online');
+  });
 }
 
-ProviderContainer _checkoutContainer() {
+ProviderContainer _checkoutContainer({
+  void Function(Map<String, dynamic>)? onPlaceOrder,
+}) {
   final dio = Dio();
   dio.interceptors.add(
     InterceptorsWrapper(
@@ -308,6 +343,9 @@ ProviderContainer _checkoutContainer() {
               },
             };
           case '/place_order':
+            if (onPlaceOrder != null && options.data is Map) {
+              onPlaceOrder(Map<String, dynamic>.from(options.data as Map));
+            }
             data = {'order_number': 'API-ORDER-1'};
           default:
             data = {'success': true};

@@ -779,7 +779,7 @@ void main() {
         pharmacyId: '1',
         pickupType: 'home_delivery',
         products: [product],
-        paymentMethod: 'cash',
+        paymentMethod: 'cod',
       ).toJson(),
       throwsA(isA<ApiException>()),
     );
@@ -788,7 +788,7 @@ void main() {
       pharmacyId: '1',
       pickupType: 'home_delivery',
       products: [product],
-      paymentMethod: 'cash',
+      paymentMethod: 'cod',
       priority: 'standard',
       deliveryFeeEstimateMapId: '3',
       deliveryTo: 'Test User',
@@ -819,7 +819,7 @@ void main() {
             requiresPrescription: true,
           ),
         ],
-        paymentMethod: 'cash',
+        paymentMethod: 'cod',
       ).toJson(),
       throwsA(isA<ApiException>()),
     );
@@ -837,7 +837,7 @@ void main() {
             requiresPrescription: null,
           ),
         ],
-        paymentMethod: 'cash',
+        paymentMethod: 'cod',
       ).toJson(),
       throwsA(isA<ApiException>()),
     );
@@ -1353,6 +1353,11 @@ void main() {
       (await load('cash on delivery', 'canceled')).paymentStatus,
       PaymentStatus.cancelled,
     );
+    expect((await load('cash', 'pending')).paymentMethodDisplay, 'cash');
+    expect((await load('Cash', 'pending')).paymentMethodDisplay, 'Cash');
+    expect((await load('cod', 'pending')).paymentMethodDisplay, 'cod');
+    expect((await load('online', 'paid')).paymentMethodDisplay, 'online');
+    expect((await load('bKash', 'paid')).paymentMethodDisplay, 'bKash');
   });
 
   test('parses pre_paid_amount, discount_delivery_fee and sums paid order_payments', () async {

@@ -36,7 +36,7 @@ enum PaymentStatus {
 
 enum PaymentMethod {
   cashOnDelivery('COD'),
-  cash('COD'),
+  cash('Cash'),
   online('Online'),
   bKash('bKash'),
   nagad('Nagad'),
@@ -196,7 +196,7 @@ class OrderModel {
           amount: resolvedPaidAmount,
           method: paymentMethodRaw.isNotEmpty
               ? paymentMethodRaw
-              : paymentMethodDisplay.toLowerCase(),
+              : paymentMethodDisplay,
           status: 'Paid',
           date: date,
         ),
@@ -208,38 +208,9 @@ class OrderModel {
   bool get hasOutstandingPrepaid => requiredPrepaid || prepaidBalance > 0;
 
   String get paymentMethodDisplay {
-    final raw = paymentMethodRaw.trim().toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ');
-    if (raw == 'online' ||
-        raw == 'online payment' ||
-        raw == 'bkash' ||
-        raw == 'nagad' ||
-        raw == 'rocket' ||
-        raw == 'card' ||
-        raw == 'card payment' ||
-        raw == 'bank transfer' ||
-        raw == 'sslcommerz' ||
-        raw == 'prepaid') {
-      return 'Online';
-    }
-    if (raw == 'cod' ||
-        raw == 'cash' ||
-        raw == 'cash on delivery') {
-      return 'COD';
-    }
-    switch (paymentMethod) {
-      case PaymentMethod.online:
-      case PaymentMethod.bKash:
-      case PaymentMethod.nagad:
-      case PaymentMethod.rocket:
-      case PaymentMethod.cardPayment:
-      case PaymentMethod.bankTransfer:
-      case PaymentMethod.prepaid:
-        return 'Online';
-      case PaymentMethod.cash:
-      case PaymentMethod.cashOnDelivery:
-      default:
-        return 'COD';
-    }
+    final raw = paymentMethodRaw.trim();
+    if (raw.isNotEmpty) return raw;
+    return paymentMethod.label;
   }
 
   OrderModel copyWith({

@@ -373,6 +373,7 @@ final checkoutProvider =
 class CheckoutNotifier extends StateNotifier<CheckoutState> {
   final Ref _ref;
   int _generation = 0;
+  bool _hasUserSelectedPaymentMethod = false;
 
   CheckoutNotifier(this._ref) : super(const CheckoutState());
 
@@ -460,13 +461,16 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
       final deliveryMethod = selfPickup
           ? DeliveryMethod.selfPickup
           : DeliveryMethod.homeDelivery;
+      final resolvedPaymentMethod = selfPickup
+          ? PaymentMethod.online
+          : (_hasUserSelectedPaymentMethod
+              ? state.paymentMethod
+              : PaymentMethod.cashOnDelivery);
       state = state.copyWith(
         pharmacies: pharmacies,
         selectedPharmacy: selectedPharmacy,
         deliveryMethod: deliveryMethod,
-        paymentMethod: selfPickup
-            ? PaymentMethod.online
-            : PaymentMethod.cashOnDelivery,
+        paymentMethod: resolvedPaymentMethod,
         walletBalance: walletBalance,
         walletRules: walletRules,
         walletAvailable: walletBalance > 0,
@@ -510,8 +514,7 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     String priority,
   ) async {
     final correctedPayment =
-        method == DeliveryMethod.selfPickup &&
-            state.paymentMethod == PaymentMethod.cashOnDelivery
+        method == DeliveryMethod.selfPickup && _isCashMethod(state.paymentMethod)
         ? PaymentMethod.online
         : state.paymentMethod;
     state = state.copyWith(
@@ -525,10 +528,11 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
 
   void setPaymentMethod(PaymentMethod method) {
     if (state.deliveryMethod == DeliveryMethod.selfPickup &&
-        method == PaymentMethod.cashOnDelivery) {
+        _isCashMethod(method)) {
       state = state.copyWith(error: 'Self Pickup requires Online Payment.');
       return;
     }
+    _hasUserSelectedPaymentMethod = true;
     state = state.copyWith(paymentMethod: method, clearError: true);
   }
 
@@ -673,7 +677,7 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
       return null;
     }
     if (state.deliveryMethod == DeliveryMethod.selfPickup &&
-        state.paymentMethod == PaymentMethod.cashOnDelivery) {
+        _isCashMethod(state.paymentMethod)) {
       state = state.copyWith(error: 'Self Pickup requires Online Payment.');
       return null;
     }
@@ -883,10 +887,11 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     return result;
   }
 
-  String _paymentMethodValue(PaymentMethod method) => switch (method) {
-    PaymentMethod.cash || PaymentMethod.cashOnDelivery => 'cash',
-    _ => 'online',
-  };
+  bool _isCashMethod(PaymentMethod method) =>
+      method == PaymentMethod.cash || method == PaymentMethod.cashOnDelivery;
+
+  String _paymentMethodValue(PaymentMethod method) =>
+      _isCashMethod(method) ? 'cod' : 'online';
 
   String _message(Object error) =>
       error is ApiException ? error.message : error.toString();
